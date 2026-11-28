@@ -83,6 +83,72 @@ export interface AccessibleRepositoriesResponse {
   pagination?: PaginationInfo;
 }
 
+export type RuntimeType = "node" | "python" | "java" | "go" | "php" | "custom";
+export type DeploymentTarget = "docker" | "kubernetes";
+
+export interface DetectionResult {
+  runtime: RuntimeType;
+  framework: string | null;
+  packageManager: string | null;
+  buildCommand: string | null;
+  startCommand: string | null;
+  suggestedPort: number;
+  rootDirectory: string;
+  isMonorepo: boolean;
+  candidateDirectories: string[];
+}
+
+export interface Project {
+  id: string;
+  userId: string;
+  repositoryId: string;
+  name: string;
+  runtime: RuntimeType;
+  framework: string | null;
+  packageManager: string | null;
+  buildCommand: string | null;
+  startCommand: string | null;
+  port: number;
+  deploymentTarget: DeploymentTarget;
+  rootDirectory: string;
+  createdAt: string;
+  updatedAt: string;
+  repository: {
+    id: string;
+    name: string;
+    fullName: string;
+    ownerLogin: string;
+    defaultBranch: string;
+    htmlUrl: string;
+    isPrivate: boolean;
+  } | null;
+}
+
+export interface CreateProjectInput {
+  repositoryId: string;
+  name: string;
+  runtime: RuntimeType;
+  framework?: string | null;
+  packageManager?: string | null;
+  buildCommand?: string | null;
+  startCommand?: string | null;
+  port: number;
+  deploymentTarget: DeploymentTarget;
+  rootDirectory?: string;
+}
+
+export interface UpdateProjectInput {
+  name?: string;
+  runtime?: RuntimeType;
+  framework?: string | null;
+  packageManager?: string | null;
+  buildCommand?: string | null;
+  startCommand?: string | null;
+  port?: number;
+  deploymentTarget?: DeploymentTarget;
+  rootDirectory?: string;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
 export async function apiRequest<T>(
@@ -103,6 +169,7 @@ export async function apiRequest<T>(
   const url = `${API_BASE_URL}${endpoint}`;
 
   const response = await fetch(url, {
+    credentials: "include",
     ...options,
     headers,
   });
@@ -247,6 +314,72 @@ export const githubApi = {
   async removeSelectedRepository(id: string): Promise<void> {
     await apiRequest<ApiResponse<void>>(
       `/api/v1/github/repositories/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+};
+
+export const projectsApi = {
+  async detect(
+    repositoryId: string,
+    rootDirectory = ".",
+  ): Promise<DetectionResult> {
+    const params = new URLSearchParams();
+    if (rootDirectory && rootDirectory !== ".") {
+      params.set("rootDirectory", rootDirectory);
+    }
+    const query = params.toString() ? `?${params.toString()}` : "";
+    const res = await apiRequest<ApiResponse<DetectionResult>>(
+      `/api/v1/projects/detect/${encodeURIComponent(repositoryId)}${query}`,
+    );
+    if (!res.data) throw new Error("Failed to detect repository runtime");
+    return res.data;
+  },
+
+  async create(body: CreateProjectInput): Promise<Project> {
+    const res = await apiRequest<ApiResponse<{ project: Project }>>(
+      "/api/v1/projects",
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    if (!res.data?.project) throw new Error("Failed to create project");
+    return res.data.project;
+  },
+
+  async list(): Promise<Project[]> {
+    const res = await apiRequest<ApiResponse<{ projects: Project[] }>>(
+      "/api/v1/projects",
+    );
+    return res.data?.projects || [];
+  },
+
+  async get(id: string): Promise<Project> {
+    const res = await apiRequest<ApiResponse<{ project: Project }>>(
+      `/api/v1/projects/${encodeURIComponent(id)}`,
+    );
+    if (!res.data?.project) throw new Error("Project not found");
+    return res.data.project;
+  },
+
+  async update(id: string, body: UpdateProjectInput): Promise<Project> {
+    const res = await apiRequest<ApiResponse<{ project: Project }>>(
+      `/api/v1/projects/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      },
+    );
+    if (!res.data?.project) throw new Error("Failed to update project");
+    return res.data.project;
+  },
+
+  async delete(id: string): Promise<void> {
+    await apiRequest<ApiResponse<void>>(
+      `/api/v1/projects/${encodeURIComponent(id)}`,
       {
         method: "DELETE",
       },

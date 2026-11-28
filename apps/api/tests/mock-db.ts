@@ -37,20 +37,40 @@ export interface MockRepositoryRecord {
   updatedAt: Date;
 }
 
+export interface MockProjectRecord {
+  id: string;
+  userId: string;
+  repositoryId: string;
+  name: string;
+  runtime: string;
+  framework: string | null;
+  packageManager: string | null;
+  buildCommand: string | null;
+  startCommand: string | null;
+  port: number;
+  deploymentTarget: string;
+  rootDirectory: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export const mockUsersStore: MockUserRecord[] = [];
 export const mockInstallationsStore: MockInstallationRecord[] = [];
 export const mockRepositoriesStore: MockRepositoryRecord[] = [];
+export const mockProjectsStore: MockProjectRecord[] = [];
 
 export function resetMockUsers() {
   mockUsersStore.length = 0;
   mockInstallationsStore.length = 0;
   mockRepositoriesStore.length = 0;
+  mockProjectsStore.length = 0;
 }
 
 function getStoreForTable(tableName: string): any[] {
   if (tableName === "users") return mockUsersStore;
   if (tableName === "github_installations") return mockInstallationsStore;
   if (tableName === "repositories") return mockRepositoriesStore;
+  if (tableName === "projects") return mockProjectsStore;
   return [];
 }
 

@@ -1,0 +1,432 @@
+import { useEffect, useState } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  Loader2,
+  ExternalLink,
+  GitBranch,
+  Container,
+  Boxes,
+  Trash2,
+  Save,
+  CheckCircle2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  projectsApi,
+  type RuntimeType,
+  type DeploymentTarget,
+} from "@/lib/api";
+
+const RUNTIME_LABELS: Record<RuntimeType, string> = {
+  node: "Node.js",
+  python: "Python",
+  java: "Java",
+  go: "Go",
+  php: "PHP",
+  custom: "Custom",
+};
+
+export function ProjectDetailPage() {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const { data: project, isLoading, error } = useQuery({
+    queryKey: ["project", id],
+    queryFn: () => projectsApi.get(id),
+    enabled: Boolean(id),
+  });
+
+  const [name, setName] = useState("");
+  const [rootDirectory, setRootDirectory] = useState(".");
+  const [runtime, setRuntime] = useState<RuntimeType>("node");
+  const [framework, setFramework] = useState("");
+  const [packageManager, setPackageManager] = useState("");
+  const [buildCommand, setBuildCommand] = useState("");
+  const [startCommand, setStartCommand] = useState("");
+  const [port, setPort] = useState<number>(3000);
+  const [deploymentTarget, setDeploymentTarget] =
+    useState<DeploymentTarget>("docker");
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (project) {
+      setName(project.name);
+      setRootDirectory(project.rootDirectory || ".");
+      setRuntime(project.runtime);
+      setFramework(project.framework || "");
+      setPackageManager(project.packageManager || "");
+      setBuildCommand(project.buildCommand || "");
+      setStartCommand(project.startCommand || "");
+      setPort(project.port);
+      setDeploymentTarget(project.deploymentTarget);
+    }
+  }, [project]);
+
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      projectsApi.update(id, {
+        name: name.trim(),
+        rootDirectory: rootDirectory.trim() || ".",
+        runtime,
+        framework: framework.trim() || null,
+        packageManager: packageManager.trim() || null,
+        buildCommand: buildCommand.trim() || null,
+        startCommand: startCommand.trim() || null,
+        port: Number(port) || 3000,
+        deploymentTarget,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["project", id] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      setErrorMsg(null);
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 3000);
+    },
+    onError: (err: unknown) => {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to update project",
+      );
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => projectsApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      navigate("/projects", { replace: true });
+    },
+    onError: (err: unknown) => {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to delete project",
+      );
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex h-64 items-center justify-center text-xs text-[#a1a1aa]">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        Loading project configuration...
+      </div>
+    );
+  }
+
+  if (error || !project) {
+    return (
+      <Card className="border-[#27272a] bg-[#111113]">
+        <CardContent className="flex flex-col items-center justify-center py-12">
+          <p className="text-sm text-[#fafafa]">Project not found</p>
+          <Button
+            size="sm"
+            asChild
+            className="mt-4 bg-[#fafafa] text-[#09090b] hover:bg-[#fafafa]/90"
+          >
+            <Link to="/projects">Back to Projects</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            className="h-8 border-[#27272a] text-[#a1a1aa] hover:text-[#fafafa]"
+          >
+            <Link to="/projects">
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Projects
+            </Link>
+          </Button>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-semibold text-[#fafafa]">
+                {project.name}
+              </h1>
+              <span className="rounded border border-[#27272a] bg-[#111113] px-2 py-0.5 text-[10px] font-medium text-[#a1a1aa]">
+                {RUNTIME_LABELS[project.runtime]}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded border border-[#27272a] bg-[#111113] px-2 py-0.5 text-[10px] font-medium text-[#a1a1aa]">
+                {project.deploymentTarget === "kubernetes" ? (
+                  <Boxes className="h-3 w-3" />
+                ) : (
+                  <Container className="h-3 w-3" />
+                )}
+                {project.deploymentTarget === "kubernetes"
+                  ? "Kubernetes"
+                  : "Docker"}
+              </span>
+            </div>
+            {project.repository && (
+              <div className="mt-0.5 flex items-center gap-2 text-xs text-[#71717a]">
+                <span>{project.repository.fullName}</span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1">
+                  <GitBranch className="h-3 w-3" />
+                  {project.repository.defaultBranch}
+                </span>
+                <a
+                  href={project.repository.htmlUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#a1a1aa] hover:text-[#fafafa]"
+                >
+                  GitHub <ExternalLink className="h-2.5 w-2.5" />
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={deleteMutation.isPending}
+          onClick={() => deleteMutation.mutate()}
+          className="h-8 border-red-500/30 text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300"
+        >
+          {deleteMutation.isPending ? (
+            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+          )}
+          Delete
+        </Button>
+      </div>
+
+      {/* Edit Form */}
+      <Card className="border-[#27272a] bg-[#111113]">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-sm font-medium text-[#fafafa]">
+            Project Configuration
+          </CardTitle>
+          <CardDescription className="text-xs text-[#a1a1aa]">
+            Update runtime, build/start commands, port, or deployment target.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          {errorMsg && (
+            <div className="mb-4 rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              {errorMsg}
+            </div>
+          )}
+
+          {savedNotice && (
+            <div className="mb-4 flex items-center gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Configuration saved.
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateMutation.mutate();
+            }}
+            className="space-y-4"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="name" className="text-xs text-[#a1a1aa]">
+                  Project Name
+                </Label>
+                <Input
+                  id="name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="border-[#27272a] bg-[#09090b] text-xs text-[#fafafa]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="runtime" className="text-xs text-[#a1a1aa]">
+                  Runtime
+                </Label>
+                <select
+                  id="runtime"
+                  value={runtime}
+                  onChange={(e) => setRuntime(e.target.value as RuntimeType)}
+                  className="flex h-9 w-full rounded-md border border-[#27272a] bg-[#09090b] px-3 py-1 text-xs text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#fafafa]/20"
+                >
+                  <option value="node">Node.js</option>
+                  <option value="python">Python</option>
+                  <option value="java">Java</option>
+                  <option value="go">Go</option>
+                  <option value="php">PHP</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="framework" className="text-xs text-[#a1a1aa]">
+                  Framework
+                </Label>
+                <Input
+                  id="framework"
+                  value={framework}
+                  onChange={(e) => setFramework(e.target.value)}
+                  className="border-[#27272a] bg-[#09090b] text-xs text-[#fafafa]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="packageManager"
+                  className="text-xs text-[#a1a1aa]"
+                >
+                  Package Manager
+                </Label>
+                <Input
+                  id="packageManager"
+                  value={packageManager}
+                  onChange={(e) => setPackageManager(e.target.value)}
+                  className="border-[#27272a] bg-[#09090b] text-xs text-[#fafafa]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="port" className="text-xs text-[#a1a1aa]">
+                  Port
+                </Label>
+                <Input
+                  id="port"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  required
+                  value={port}
+                  onChange={(e) => setPort(Number(e.target.value))}
+                  className="border-[#27272a] bg-[#09090b] text-xs text-[#fafafa]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="rootDirectory" className="text-xs text-[#a1a1aa]">
+                Root Directory
+              </Label>
+              <Input
+                id="rootDirectory"
+                value={rootDirectory}
+                onChange={(e) => setRootDirectory(e.target.value)}
+                placeholder="."
+                className="border-[#27272a] bg-[#09090b] font-mono text-xs text-[#fafafa]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="buildCommand" className="text-xs text-[#a1a1aa]">
+                Build Command
+              </Label>
+              <Input
+                id="buildCommand"
+                value={buildCommand}
+                onChange={(e) => setBuildCommand(e.target.value)}
+                className="border-[#27272a] bg-[#09090b] font-mono text-xs text-[#fafafa]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="startCommand" className="text-xs text-[#a1a1aa]">
+                Start Command
+              </Label>
+              <Input
+                id="startCommand"
+                value={startCommand}
+                onChange={(e) => setStartCommand(e.target.value)}
+                className="border-[#27272a] bg-[#09090b] font-mono text-xs text-[#fafafa]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs text-[#a1a1aa]">
+                Deployment Target
+              </Label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDeploymentTarget("docker")}
+                  className={`flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-xs transition-colors ${
+                    deploymentTarget === "docker"
+                      ? "border-[#fafafa]/40 bg-[#27272a]/50 text-[#fafafa]"
+                      : "border-[#27272a] bg-[#09090b] text-[#a1a1aa] hover:text-[#fafafa]"
+                  }`}
+                >
+                  <Container className="h-4 w-4 shrink-0" />
+                  <div>
+                    <p className="font-medium">Docker</p>
+                    <p className="text-[10px] text-[#71717a]">
+                      Single container deployment
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDeploymentTarget("kubernetes")}
+                  className={`flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-xs transition-colors ${
+                    deploymentTarget === "kubernetes"
+                      ? "border-[#fafafa]/40 bg-[#27272a]/50 text-[#fafafa]"
+                      : "border-[#27272a] bg-[#09090b] text-[#a1a1aa] hover:text-[#fafafa]"
+                  }`}
+                >
+                  <Boxes className="h-4 w-4 shrink-0" />
+                  <div>
+                    <p className="font-medium">Kubernetes</p>
+                    <p className="text-[10px] text-[#71717a]">
+                      Cluster workload &amp; service
+                    </p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-[#27272a] pt-4">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={updateMutation.isPending || !name.trim()}
+                className="bg-[#fafafa] text-xs text-[#09090b] hover:bg-[#fafafa]/90"
+              >
+                {updateMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save className="mr-1.5 h-3.5 w-3.5" />
+                    Save Changes
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

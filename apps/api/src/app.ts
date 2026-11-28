@@ -6,6 +6,7 @@ import { requestLogger } from "./middleware/logger";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import authRoutes from "./modules/auth/auth.routes";
 import githubRoutes from "./modules/github/github.routes";
+import projectsRoutes from "./modules/projects/projects.routes";
 import ApiResponse from "./utils/response";
 
 const app = express();
@@ -32,6 +33,9 @@ app.use(`${baseUrl}/auth`, authRoutes);
 
 // GitHub App & Repository routes
 app.use(`${baseUrl}/github`, githubRoutes);
+
+// Projects routes
+app.use(`${baseUrl}/projects`, projectsRoutes);
 
 // 404 handler
 app.use(notFoundHandler);

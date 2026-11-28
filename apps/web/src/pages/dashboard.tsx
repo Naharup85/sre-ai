@@ -10,6 +10,10 @@ import {
   Lock,
   Globe,
   Loader2,
+  Container,
+  Boxes,
+  Settings2,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { authApi, githubApi } from "@/lib/api";
+import { authApi, githubApi, projectsApi, type Project } from "@/lib/api";
 import { useAuth } from "@/hooks/use-auth";
 
 export function DashboardPage() {
@@ -45,6 +49,16 @@ export function DashboardPage() {
     queryKey: ["selectedRepositories"],
     queryFn: () => githubApi.getSelectedRepositories(),
   });
+
+  // Configured projects
+  const { data: projects = [], isLoading: isLoadingProjects } = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => projectsApi.list(),
+  });
+
+  const projectByRepoId = new Map(
+    projects.map((p: Project) => [p.repositoryId, p]),
+  );
 
   // Connect GitHub mutation
   const connectMutation = useMutation({
@@ -143,11 +157,91 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {/* Projects */}
+      {/* Configured Projects */}
       <div>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-sm font-medium text-[#fafafa]">
-            Projects {repositories.length > 0 && `(${repositories.length})`}
+            Configured Projects {projects.length > 0 && `(${projects.length})`}
+          </h2>
+          {isConnected && (
+            <Button
+              variant="outline"
+              size="sm"
+              asChild
+              className="h-7 border-[#27272a] text-xs text-[#a1a1aa] hover:text-[#fafafa]"
+            >
+              <Link to="/projects">
+                <Plus className="mr-1 h-3 w-3" />
+                Manage Projects
+              </Link>
+            </Button>
+          )}
+        </div>
+
+        {isLoadingProjects ? (
+          <div className="flex h-24 items-center justify-center text-xs text-[#a1a1aa]">
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Loading projects...
+          </div>
+        ) : projects.length === 0 ? (
+          <Card className="border-[#27272a] bg-[#111113]">
+            <CardContent className="flex flex-col items-center justify-center py-10">
+              <p className="text-xs text-[#a1a1aa]">No configured projects yet</p>
+              <p className="mt-1 text-[11px] text-[#71717a]">
+                Import a repository and click &ldquo;Configure Project&rdquo; to get started.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map((project: Project) => (
+              <Link key={project.id} to={`/projects/${project.id}`} className="block">
+                <Card className="border-[#27272a] bg-[#111113] transition-colors hover:border-[#fafafa]/20">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-sm font-medium text-[#fafafa]">
+                          {project.name}
+                        </CardTitle>
+                        <CardDescription className="text-xs text-[#a1a1aa]">
+                          {project.repository?.fullName || "Repository"}
+                        </CardDescription>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 text-[10px] text-[#a1a1aa]">
+                        {project.deploymentTarget === "kubernetes" ? (
+                          <Boxes className="h-2.5 w-2.5" />
+                        ) : (
+                          <Container className="h-2.5 w-2.5" />
+                        )}
+                        {project.deploymentTarget === "kubernetes"
+                          ? "Kubernetes"
+                          : "Docker"}
+                      </span>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="flex items-center justify-between border-t border-[#27272a]/50 pt-3 text-[11px] text-[#71717a]">
+                      <span className="uppercase text-[#a1a1aa]">
+                        {project.runtime}
+                        {project.framework ? ` • ${project.framework}` : ""}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#a1a1aa]">
+                        Open <ArrowRight className="h-3 w-3" />
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Connected Repositories */}
+      <div>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-sm font-medium text-[#fafafa]">
+            Connected Repositories {repositories.length > 0 && `(${repositories.length})`}
           </h2>
           {isConnected && repositories.length > 0 && (
             <Button
@@ -233,14 +327,32 @@ export function DashboardPage() {
                       <GitBranch className="h-3 w-3" />
                       {repo.defaultBranch}
                     </span>
-                    <a
-                      href={repo.htmlUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#a1a1aa] hover:text-[#fafafa]"
-                    >
-                      GitHub <ExternalLink className="h-3 w-3" />
-                    </a>
+                    <div className="flex items-center gap-3">
+                      <a
+                        href={repo.htmlUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[#a1a1aa] hover:text-[#fafafa]"
+                      >
+                        GitHub <ExternalLink className="h-3 w-3" />
+                      </a>
+                      {projectByRepoId.has(repo.id) ? (
+                        <Link
+                          to={`/projects/${projectByRepoId.get(repo.id)!.id}`}
+                          className="inline-flex items-center gap-1 text-[#fafafa] hover:underline"
+                        >
+                          Project <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      ) : (
+                        <Link
+                          to={`/projects/new?repoId=${encodeURIComponent(repo.id)}`}
+                          className="inline-flex items-center gap-1 text-[#fafafa] hover:underline"
+                        >
+                          <Settings2 className="h-3 w-3" />
+                          Configure
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>

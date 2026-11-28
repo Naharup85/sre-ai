@@ -15,6 +15,20 @@
       "when": 1795024299353,
       "tag": "0001_milky_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795899607437,
+      "tag": "0002_long_silhouette",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795900126386,
+      "tag": "0003_perfect_grey_gargoyle",
+      "breakpoints": true
     }
   ]
 }

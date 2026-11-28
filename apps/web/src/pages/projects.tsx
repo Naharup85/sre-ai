@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Github,
@@ -13,6 +14,10 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  Settings2,
+  Container,
+  Boxes,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,8 +30,10 @@ import {
 } from "@/components/ui/card";
 import {
   githubApi,
+  projectsApi,
   type AccessibleRepository,
   type SavedRepository,
+  type Project,
 } from "@/lib/api";
 
 export function ProjectsPage() {
@@ -59,6 +66,16 @@ export function ProjectsPage() {
     queryKey: ["selectedRepositories"],
     queryFn: () => githubApi.getSelectedRepositories(),
   });
+
+  // Query configured projects
+  const { data: configuredProjects = [], isLoading: isLoadingProjects } = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => projectsApi.list(),
+  });
+
+  const projectByRepoId = new Map(
+    configuredProjects.map((p: Project) => [p.repositoryId, p]),
+  );
 
   // Select repository mutation
   const selectMutation = useMutation({
@@ -392,17 +409,117 @@ export function ProjectsPage() {
                           <GitBranch className="h-3 w-3" />
                           {repo.defaultBranch}
                         </span>
-                        <a
-                          href={repo.htmlUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 hover:text-[#fafafa]"
-                        >
-                          View on GitHub <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
+                        <div className="flex items-center gap-3">
+                          <a
+                            href={repo.htmlUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 hover:text-[#fafafa]"
+                          >
+                            View on GitHub <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                          {projectByRepoId.has(repo.id) ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              asChild
+                              className="h-6 border-[#27272a] px-2 text-[11px] text-[#fafafa] hover:bg-[#27272a]/50"
+                            >
+                              <Link to={`/projects/${projectByRepoId.get(repo.id)!.id}`}>
+                                Open Project
+                                <ArrowRight className="ml-1 h-2.5 w-2.5" />
+                              </Link>
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              asChild
+                              className="h-6 bg-[#fafafa] px-2 text-[11px] text-[#09090b] hover:bg-[#fafafa]/90"
+                            >
+                              <Link to={`/projects/new?repoId=${encodeURIComponent(repo.id)}`}>
+                                <Settings2 className="mr-1 h-2.5 w-2.5" />
+                                Configure Project
+                              </Link>
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Configured Projects Section */}
+          <div>
+            <h2 className="mb-4 text-sm font-medium text-[#fafafa]">
+              Configured Projects ({configuredProjects.length})
+            </h2>
+
+            {isLoadingProjects ? (
+              <div className="flex h-20 items-center justify-center text-xs text-[#a1a1aa]">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Loading configured projects...
+              </div>
+            ) : configuredProjects.length === 0 ? (
+              <Card className="border-[#27272a] bg-[#111113]">
+                <CardContent className="flex flex-col items-center justify-center py-10">
+                  <p className="text-xs text-[#a1a1aa]">
+                    No configured projects yet
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#71717a]">
+                    Click &ldquo;Configure Project&rdquo; on an imported repository above to auto-detect its runtime.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {configuredProjects.map((project: Project) => (
+                  <Link
+                    key={project.id}
+                    to={`/projects/${project.id}`}
+                    className="block"
+                  >
+                    <Card className="border-[#27272a] bg-[#111113] transition-colors hover:border-[#fafafa]/25">
+                      <CardHeader className="pb-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <CardTitle className="text-xs font-semibold text-[#fafafa]">
+                              {project.name}
+                            </CardTitle>
+                            <CardDescription className="text-[11px] text-[#71717a]">
+                              {project.repository?.fullName || "Repository"}
+                            </CardDescription>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="rounded border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 text-[10px] uppercase text-[#a1a1aa]">
+                              {project.runtime}
+                              {project.framework ? ` • ${project.framework}` : ""}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 text-[10px] text-[#a1a1aa]">
+                              {project.deploymentTarget === "kubernetes" ? (
+                                <Boxes className="h-2.5 w-2.5" />
+                              ) : (
+                                <Container className="h-2.5 w-2.5" />
+                              )}
+                              {project.deploymentTarget === "kubernetes"
+                                ? "Kubernetes"
+                                : "Docker"}
+                            </span>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="pt-0">
+                        <div className="flex items-center justify-between text-[11px] text-[#71717a]">
+                          <span>Port {project.port}</span>
+                          <span className="inline-flex items-center gap-1 text-[#a1a1aa]">
+                            Configure <ArrowRight className="h-2.5 w-2.5" />
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
                 ))}
               </div>
             )}

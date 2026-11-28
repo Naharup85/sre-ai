@@ -146,6 +146,7 @@ export function request(app: Express) {
     get: (url: string) => new TestRequest(app, "GET", url),
     post: (url: string) => new TestRequest(app, "POST", url),
     put: (url: string) => new TestRequest(app, "PUT", url),
+    patch: (url: string) => new TestRequest(app, "PATCH", url),
     delete: (url: string) => new TestRequest(app, "DELETE", url),
   };
 }
