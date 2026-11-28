@@ -23,6 +23,7 @@ export interface DeployContext {
   hostPort: number;
   installationToken: string;
   envVars: Record<string, string>;
+  skipBuild?: boolean;
 }
 
 export interface DeployCallbacks {
@@ -214,28 +215,39 @@ export async function runPlatformDockerDeployment(
         env.PLATFORM_DOCKER_PRIVATE_KEY,
       );
 
-      await callbacks.onStatus("cloning");
-      await callbacks.onLog(
-        `Cloning ${ctx.repository.fullName} (branch: ${ctx.repository.defaultBranch})...\n`,
-      );
-      const cloneUrl = `https://x-access-token:${ctx.installationToken}@github.com/${ctx.repository.fullName}.git`;
-      await execSshCommand(
-        conn,
-        `mkdir -p ${shellQuote(workDir)} && git clone --depth 1 --branch ${shellQuote(ctx.repository.defaultBranch)} ${shellQuote(cloneUrl)} ${shellQuote(`${workDir}/app`)}`,
-        callbacks.onLog,
-      );
+      if (!ctx.skipBuild) {
+        await callbacks.onStatus("cloning");
+        await callbacks.onLog(
+          `Cloning ${ctx.repository.fullName} (branch: ${ctx.repository.defaultBranch})...\n`,
+        );
+        const cloneUrl = `https://x-access-token:${ctx.installationToken}@github.com/${ctx.repository.fullName}.git`;
+        await execSshCommand(
+          conn,
+          `mkdir -p ${shellQuote(workDir)} && git clone --depth 1 --branch ${shellQuote(ctx.repository.defaultBranch)} ${shellQuote(cloneUrl)} ${shellQuote(`${workDir}/app`)}`,
+          callbacks.onLog,
+        );
 
-      await callbacks.onStatus("building");
-      const buildPath =
-        ctx.project.rootDirectory === "."
-          ? `${workDir}/app`
-          : `${workDir}/app/${ctx.project.rootDirectory}`;
-      let packCmd = `pack build ${shellQuote(ctx.imageTag)} --path ${shellQuote(buildPath)} --builder paketobuildpacks/builder-jammy-base`;
-      if (ctx.project.buildCommand) {
-        packCmd += ` --env ${shellQuote(`BP_NODE_RUN_SCRIPTS=${ctx.project.buildCommand}`)}`;
+        await callbacks.onStatus("building");
+        const buildPath =
+          ctx.project.rootDirectory === "."
+            ? `${workDir}/app`
+            : `${workDir}/app/${ctx.project.rootDirectory}`;
+        let packCmd = `pack build ${shellQuote(ctx.imageTag)} --path ${shellQuote(buildPath)} --builder paketobuildpacks/builder-jammy-base`;
+        if (ctx.project.buildCommand) {
+          packCmd += ` --env ${shellQuote(`BP_NODE_RUN_SCRIPTS=${ctx.project.buildCommand}`)}`;
+        }
+        await callbacks.onLog(`Building image ${ctx.imageTag}...\n`);
+        await execSshCommand(conn, packCmd, callbacks.onLog);
+      } else {
+        await execSshCommand(
+          conn,
+          `mkdir -p ${shellQuote(workDir)}`,
+          async () => {},
+        );
+        await callbacks.onLog(
+          `Skipping build — rolling back to existing image ${ctx.imageTag}...\n`,
+        );
       }
-      await callbacks.onLog(`Building image ${ctx.imageTag}...\n`);
-      await execSshCommand(conn, packCmd, callbacks.onLog);
 
       await callbacks.onStatus("deploying");
       await callbacks.onLog(
@@ -280,44 +292,53 @@ export async function runPlatformDockerDeployment(
 
   // Local Docker mode
   try {
-    await callbacks.onStatus("cloning");
-    await callbacks.onLog(
-      `Cloning ${ctx.repository.fullName} (branch: ${ctx.repository.defaultBranch})...\n`,
-    );
     await fs.mkdir(workDir, { recursive: true });
-    const cloneUrl = `https://x-access-token:${ctx.installationToken}@github.com/${ctx.repository.fullName}.git`;
-    await runLocalCommand(
-      "git",
-      [
-        "clone",
-        "--depth",
-        "1",
-        "--branch",
-        ctx.repository.defaultBranch,
-        cloneUrl,
-        path.join(workDir, "app"),
-      ],
-      callbacks.onLog,
-    );
+    if (!ctx.skipBuild) {
+      await callbacks.onStatus("cloning");
+      await callbacks.onLog(
+        `Cloning ${ctx.repository.fullName} (branch: ${ctx.repository.defaultBranch})...\n`,
+      );
+      const cloneUrl = `https://x-access-token:${ctx.installationToken}@github.com/${ctx.repository.fullName}.git`;
+      await runLocalCommand(
+        "git",
+        [
+          "clone",
+          "--depth",
+          "1",
+          "--branch",
+          ctx.repository.defaultBranch,
+          cloneUrl,
+          path.join(workDir, "app"),
+        ],
+        callbacks.onLog,
+      );
 
-    await callbacks.onStatus("building");
-    const buildPath =
-      ctx.project.rootDirectory === "."
-        ? path.join(workDir, "app")
-        : path.join(workDir, "app", ctx.project.rootDirectory);
-    const packArgs = [
-      "build",
-      ctx.imageTag,
-      "--path",
-      buildPath,
-      "--builder",
-      "paketobuildpacks/builder-jammy-base",
-    ];
-    if (ctx.project.buildCommand) {
-      packArgs.push("--env", `BP_NODE_RUN_SCRIPTS=${ctx.project.buildCommand}`);
+      await callbacks.onStatus("building");
+      const buildPath =
+        ctx.project.rootDirectory === "."
+          ? path.join(workDir, "app")
+          : path.join(workDir, "app", ctx.project.rootDirectory);
+      const packArgs = [
+        "build",
+        ctx.imageTag,
+        "--path",
+        buildPath,
+        "--builder",
+        "paketobuildpacks/builder-jammy-base",
+      ];
+      if (ctx.project.buildCommand) {
+        packArgs.push(
+          "--env",
+          `BP_NODE_RUN_SCRIPTS=${ctx.project.buildCommand}`,
+        );
+      }
+      await callbacks.onLog(`Building image ${ctx.imageTag}...\n`);
+      await runLocalCommand("pack", packArgs, callbacks.onLog);
+    } else {
+      await callbacks.onLog(
+        `Skipping build — rolling back to existing image ${ctx.imageTag}...\n`,
+      );
     }
-    await callbacks.onLog(`Building image ${ctx.imageTag}...\n`);
-    await runLocalCommand("pack", packArgs, callbacks.onLog);
 
     await callbacks.onStatus("deploying");
     await callbacks.onLog(

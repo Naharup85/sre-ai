@@ -47,6 +47,17 @@ const envSchema = z.object({
   GITHUB_CALLBACK_URL: z
     .string()
     .default("http://localhost:3000/api/v1/github/callback"),
+  GITHUB_WEBHOOK_SECRET: z
+    .string()
+    .refine(
+      (val) => process.env.NODE_ENV !== "production" || val.trim().length > 0,
+      "GITHUB_WEBHOOK_SECRET is required in production",
+    )
+    .default(
+      process.env.NODE_ENV === "test"
+        ? "test-github-webhook-secret-1234567890"
+        : "",
+    ),
 
   // Platform-Managed Infrastructure Configuration
   PLATFORM_BASE_DOMAIN: z.string().default("localhost"),

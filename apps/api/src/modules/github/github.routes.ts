@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { gitHubController } from "./github.controller";
+import { handleGitHubWebhook } from "./github.webhook";
 import { requireAuth } from "../../middleware/auth.middleware";
 import {
   validate,
@@ -39,5 +40,8 @@ router.get("/repositories/selected", requireAuth,gitHubController.getSelectedRep
 
 // 8. Remove a selected repository
 router.delete("/repositories/:id",requireAuth,validateParams(repoParamSchema),gitHubController.removeRepository);
+
+// 9. Public GitHub App Webhook receiver (HMAC-SHA256 verified)
+router.post("/webhooks", handleGitHubWebhook);
 
 export default router;

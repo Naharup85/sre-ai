@@ -31,4 +31,16 @@ router.get(
   deploymentsController.get,
 );
 
+router.post(
+  "/:id/redeploy",
+  validateParams(deploymentIdParamSchema),
+  deploymentsController.redeploy,
+);
+
+router.post(
+  "/:id/rollback",
+  validateParams(deploymentIdParamSchema),
+  deploymentsController.rollback,
+);
+
 export default router;

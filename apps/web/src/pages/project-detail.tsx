@@ -20,6 +20,8 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronUp,
+  RotateCcw,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +39,7 @@ import {
   type RuntimeType,
   type DeploymentTarget,
   type DeploymentStatus,
+  type DeploymentTrigger,
 } from "@/lib/api";
 
 const RUNTIME_LABELS: Record<RuntimeType, string> = {
@@ -83,6 +86,12 @@ const DEPLOY_STATUS_STYLES: Record<
     label: "Failed",
     className: "border-red-500/30 bg-red-500/10 text-red-400",
   },
+};
+
+const TRIGGER_LABELS: Record<DeploymentTrigger, string> = {
+  manual: "Manual",
+  webhook: "Git Push",
+  rollback: "Rollback",
 };
 
 export function ProjectDetailPage() {
@@ -140,6 +149,7 @@ export function ProjectDetailPage() {
   const [port, setPort] = useState<number>(3000);
   const [deploymentTarget, setDeploymentTarget] =
     useState<DeploymentTarget>("docker");
+  const [autoDeploy, setAutoDeploy] = useState(true);
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -160,6 +170,7 @@ export function ProjectDetailPage() {
       setStartCommand(project.startCommand || "");
       setPort(project.port);
       setDeploymentTarget(project.deploymentTarget);
+      setAutoDeploy(project.autoDeploy ?? true);
     }
   }, [project]);
 
@@ -185,6 +196,7 @@ export function ProjectDetailPage() {
         startCommand: startCommand.trim() || null,
         port: Number(port) || 3000,
         deploymentTarget,
+        autoDeploy,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["project", id] });
@@ -250,6 +262,34 @@ export function ProjectDetailPage() {
     onError: (err: unknown) => {
       setDeployErrorMsg(
         err instanceof Error ? err.message : "Failed to trigger deployment",
+      );
+    },
+  });
+
+  const redeployMutation = useMutation({
+    mutationFn: (deploymentId: string) => deploymentsApi.redeploy(deploymentId),
+    onSuccess: (deployment) => {
+      setDeployErrorMsg(null);
+      setSelectedDeploymentId(deployment.id);
+      queryClient.invalidateQueries({ queryKey: ["deployments", id] });
+    },
+    onError: (err: unknown) => {
+      setDeployErrorMsg(
+        err instanceof Error ? err.message : "Failed to redeploy",
+      );
+    },
+  });
+
+  const rollbackMutation = useMutation({
+    mutationFn: (deploymentId: string) => deploymentsApi.rollback(deploymentId),
+    onSuccess: (deployment) => {
+      setDeployErrorMsg(null);
+      setSelectedDeploymentId(deployment.id);
+      queryClient.invalidateQueries({ queryKey: ["deployments", id] });
+    },
+    onError: (err: unknown) => {
+      setDeployErrorMsg(
+        err instanceof Error ? err.message : "Failed to rollback",
       );
     },
   });
@@ -566,6 +606,24 @@ export function ProjectDetailPage() {
               </div>
             </div>
 
+            <label className="flex cursor-pointer items-center justify-between rounded-md border border-[#27272a] bg-[#09090b] px-3 py-2.5">
+              <div>
+                <p className="text-xs font-medium text-[#fafafa]">
+                  Auto-Deploy on Push
+                </p>
+                <p className="text-[11px] text-[#71717a]">
+                  Automatically trigger a deployment when commits are pushed to
+                  the default branch.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={autoDeploy}
+                onChange={(e) => setAutoDeploy(e.target.checked)}
+                className="h-4 w-4 rounded border-[#27272a] bg-[#111113]"
+              />
+            </label>
+
             <div className="flex justify-end border-t border-[#27272a] pt-4">
               <Button
                 type="submit"
@@ -788,6 +846,9 @@ export function ProjectDetailPage() {
                           )}
                           {statusStyle.label}
                         </span>
+                        <span className="rounded border border-[#27272a] bg-[#111113] px-1.5 py-0.5 text-[10px] text-[#a1a1aa]">
+                          {TRIGGER_LABELS[dep.trigger] || "Manual"}
+                        </span>
                         <span className="font-mono text-xs text-[#fafafa]">
                           {dep.commitSha ? dep.commitSha.slice(0, 7) : "HEAD"}
                         </span>
@@ -798,7 +859,7 @@ export function ProjectDetailPage() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-3 text-[11px] text-[#71717a]">
+                      <div className="flex items-center gap-2 text-[11px] text-[#71717a]">
                         {liveUrl && (
                           <a
                             href={liveUrl}
@@ -810,6 +871,38 @@ export function ProjectDetailPage() {
                             {liveUrl}
                             <ExternalLink className="h-3 w-3" />
                           </a>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={redeployMutation.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            redeployMutation.mutate(dep.id);
+                          }}
+                          className="h-6 gap-1 border-[#27272a] px-2 text-[10px] text-[#a1a1aa] hover:text-[#fafafa]"
+                          title="Rebuild and redeploy this commit"
+                        >
+                          <RefreshCw className="h-2.5 w-2.5" />
+                          Redeploy
+                        </Button>
+                        {dep.status === "running" && dep.imageTag && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={rollbackMutation.isPending}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              rollbackMutation.mutate(dep.id);
+                            }}
+                            className="h-6 gap-1 border-[#27272a] px-2 text-[10px] text-[#a1a1aa] hover:text-[#fafafa]"
+                            title="Instant rollback to this built image"
+                          >
+                            <RotateCcw className="h-2.5 w-2.5" />
+                            Rollback
+                          </Button>
                         )}
                         <span>
                           {new Date(dep.createdAt).toLocaleString()}

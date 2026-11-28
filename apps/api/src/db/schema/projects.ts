@@ -4,6 +4,7 @@ import {
   varchar,
   text,
   integer,
+  boolean,
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
@@ -32,6 +33,7 @@ export const projects = pgTable(
       .notNull()
       .default("docker"), // 'docker'|'kubernetes'
     rootDirectory: text("root_directory").notNull().default("."),
+    autoDeploy: boolean("auto_deploy").notNull().default(true),
     serverId: uuid("server_id").references(() => servers.id, {
       onDelete: "set null",
     }),

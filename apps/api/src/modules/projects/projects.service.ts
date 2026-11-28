@@ -123,6 +123,7 @@ export class ProjectsService {
         port: input.port,
         deploymentTarget: input.deploymentTarget,
         rootDirectory: input.rootDirectory ?? ".",
+        autoDeploy: input.autoDeploy ?? true,
       })
       .returning();
 

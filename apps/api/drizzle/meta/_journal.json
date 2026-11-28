@@ -50,6 +50,13 @@
       "when": 1795901911172,
       "tag": "0006_handy_medusa",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795902720432,
+      "tag": "0007_woozy_midnight",
+      "breakpoints": true
     }
   ]
 }

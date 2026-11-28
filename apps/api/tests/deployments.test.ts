@@ -254,4 +254,85 @@ describe("Phase 6: Platform-Managed Docker Deployment Engine", () => {
     );
     expect(finalRes.body.data.deployment.finishedAt).toBeTruthy();
   });
+
+  it("should redeploy with full build and rollback without cloning/building", async () => {
+    const projRes = await request(app)
+      .post("/api/v1/projects")
+      .set("Authorization", `Bearer ${userAToken}`)
+      .send({
+        repositoryId: userARepoId,
+        name: "demo-api",
+        runtime: "node",
+        port: 3000,
+        deploymentTarget: "docker",
+      });
+    const projectId = projRes.body.data.project.id;
+
+    let buildCount = 0;
+    setMockDeployExecutor(async (ctx, callbacks) => {
+      if (!ctx.skipBuild) {
+        buildCount++;
+        await callbacks.onStatus("cloning");
+        await callbacks.onStatus("building");
+      }
+      await callbacks.onStatus("deploying");
+      if (callbacks.onUrl) {
+        await callbacks.onUrl(`http://localhost:${ctx.hostPort}`);
+      }
+      await callbacks.onStatus("running");
+    });
+
+    // Initial deploy
+    const firstRes = await request(app)
+      .post(`/api/v1/deployments/project/${projectId}`)
+      .set("Authorization", `Bearer ${userAToken}`)
+      .send({ hostPort: 4000 });
+    const firstId = firstRes.body.data.deployment.id;
+
+    await waitFor(async () => {
+      const check = await request(app)
+        .get(`/api/v1/deployments/${firstId}`)
+        .set("Authorization", `Bearer ${userAToken}`);
+      return check.body.data.deployment.status === "running";
+    });
+    expect(buildCount).toBe(1);
+
+    // Redeploy -> runs full clone & build
+    const redeployRes = await request(app)
+      .post(`/api/v1/deployments/${firstId}/redeploy`)
+      .set("Authorization", `Bearer ${userAToken}`)
+      .send();
+    expect(redeployRes.status).toBe(201);
+    expect(redeployRes.body.data.deployment.trigger).toBe("manual");
+    const redeployId = redeployRes.body.data.deployment.id;
+
+    await waitFor(async () => {
+      const check = await request(app)
+        .get(`/api/v1/deployments/${redeployId}`)
+        .set("Authorization", `Bearer ${userAToken}`);
+      return check.body.data.deployment.status === "running";
+    });
+    expect(buildCount).toBe(2);
+
+    // Rollback -> skips clone & build, reuses existing imageTag
+    const rollbackRes = await request(app)
+      .post(`/api/v1/deployments/${firstId}/rollback`)
+      .set("Authorization", `Bearer ${userAToken}`)
+      .send();
+    expect(rollbackRes.status).toBe(201);
+    expect(rollbackRes.body.data.deployment.trigger).toBe("rollback");
+    expect(rollbackRes.body.data.deployment.imageTag).toBe(
+      firstRes.body.data.deployment.imageTag,
+    );
+    const rollbackId = rollbackRes.body.data.deployment.id;
+
+    await waitFor(async () => {
+      const check = await request(app)
+        .get(`/api/v1/deployments/${rollbackId}`)
+        .set("Authorization", `Bearer ${userAToken}`);
+      return check.body.data.deployment.status === "running";
+    });
+    // buildCount did NOT increment during rollback
+    expect(buildCount).toBe(2);
+  });
 });

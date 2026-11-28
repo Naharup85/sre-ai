@@ -121,6 +121,8 @@ export class DeploymentsService {
         commitMessage,
         imageTag,
         status: "queued",
+        trigger: "manual",
+        githubDeliveryId: null,
         logs: "",
         hostPort,
         deploymentUrl: null,
@@ -136,7 +138,6 @@ export class DeploymentsService {
       imageTag,
     });
 
-    // Trigger asynchronous background pipeline on SRE AI managed infrastructure
     void this.runDeploymentPipeline(
       deployment.id,
       project,
@@ -145,6 +146,224 @@ export class DeploymentsService {
       commitSha,
       imageTag,
       hostPort,
+      false,
+    );
+
+    return deployment;
+  }
+
+  async triggerWebhookDeployment(
+    project: typeof projects.$inferSelect,
+    repo: typeof repositories.$inferSelect,
+    meta: {
+      commitSha: string;
+      commitMessage: string | null;
+      githubDeliveryId?: string;
+    },
+  ) {
+    const [installation] = await db
+      .select()
+      .from(githubInstallations)
+      .where(eq(githubInstallations.id, repo.installationId))
+      .limit(1);
+
+    if (!installation) {
+      throw ApiError.badRequest("GitHub installation not found");
+    }
+
+    const shortSha =
+      meta.commitSha === "HEAD" ? "latest" : meta.commitSha.slice(0, 7);
+    const imageTag = buildImageTag(
+      project.name,
+      shortSha,
+      project.deploymentTarget,
+    );
+    const hostPort = project.port;
+
+    const [deployment] = await db
+      .insert(deployments)
+      .values({
+        projectId: project.id,
+        serverId: null,
+        commitSha: meta.commitSha,
+        commitMessage: meta.commitMessage,
+        imageTag,
+        status: "queued",
+        trigger: "webhook",
+        githubDeliveryId: meta.githubDeliveryId ?? null,
+        logs: "",
+        hostPort,
+        deploymentUrl: null,
+        startedAt: new Date(),
+      })
+      .returning();
+
+    logger.info("Webhook deployment queued", {
+      projectId: project.id,
+      deploymentId: deployment.id,
+      deliveryId: meta.githubDeliveryId,
+      imageTag,
+    });
+
+    void this.runDeploymentPipeline(
+      deployment.id,
+      project,
+      repo,
+      installation.installationId,
+      meta.commitSha,
+      imageTag,
+      hostPort,
+      false,
+    );
+
+    return deployment;
+  }
+
+  async redeploy(userId: string, sourceDeploymentId: string) {
+    const source = await this.getDeployment(userId, sourceDeploymentId);
+
+    const [project] = await db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, source.projectId), eq(projects.userId, userId)))
+      .limit(1);
+
+    if (!project) throw ApiError.notFound("Project not found");
+
+    const [repo] = await db
+      .select()
+      .from(repositories)
+      .where(eq(repositories.id, project.repositoryId))
+      .limit(1);
+
+    if (!repo) throw ApiError.notFound("Project repository not found");
+
+    const [installation] = await db
+      .select()
+      .from(githubInstallations)
+      .where(eq(githubInstallations.id, repo.installationId))
+      .limit(1);
+
+    if (!installation) throw ApiError.badRequest("GitHub installation not found");
+
+    const commitSha = source.commitSha || "HEAD";
+    const shortSha = commitSha === "HEAD" ? "latest" : commitSha.slice(0, 7);
+    const imageTag = buildImageTag(
+      project.name,
+      shortSha,
+      project.deploymentTarget,
+    );
+    const hostPort = source.hostPort ?? project.port;
+
+    const [deployment] = await db
+      .insert(deployments)
+      .values({
+        projectId: project.id,
+        serverId: null,
+        commitSha,
+        commitMessage: source.commitMessage,
+        imageTag,
+        status: "queued",
+        trigger: "manual",
+        githubDeliveryId: null,
+        logs: "",
+        hostPort,
+        deploymentUrl: null,
+        startedAt: new Date(),
+      })
+      .returning();
+
+    logger.info("Redeploy queued", {
+      userId,
+      projectId: project.id,
+      sourceDeploymentId,
+      deploymentId: deployment.id,
+    });
+
+    void this.runDeploymentPipeline(
+      deployment.id,
+      project,
+      repo,
+      installation.installationId,
+      commitSha,
+      imageTag,
+      hostPort,
+      false,
+    );
+
+    return deployment;
+  }
+
+  async rollback(userId: string, sourceDeploymentId: string) {
+    const source = await this.getDeployment(userId, sourceDeploymentId);
+
+    if (!source.imageTag || source.status !== "running") {
+      throw ApiError.badRequest(
+        "Rollback is only supported for a deployment with a built image that succeeded",
+      );
+    }
+
+    const [project] = await db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, source.projectId), eq(projects.userId, userId)))
+      .limit(1);
+
+    if (!project) throw ApiError.notFound("Project not found");
+
+    const [repo] = await db
+      .select()
+      .from(repositories)
+      .where(eq(repositories.id, project.repositoryId))
+      .limit(1);
+
+    if (!repo) throw ApiError.notFound("Project repository not found");
+
+    const [installation] = await db
+      .select()
+      .from(githubInstallations)
+      .where(eq(githubInstallations.id, repo.installationId))
+      .limit(1);
+
+    if (!installation) throw ApiError.badRequest("GitHub installation not found");
+
+    const hostPort = source.hostPort ?? project.port;
+
+    const [deployment] = await db
+      .insert(deployments)
+      .values({
+        projectId: project.id,
+        serverId: null,
+        commitSha: source.commitSha,
+        commitMessage: source.commitMessage,
+        imageTag: source.imageTag,
+        status: "queued",
+        trigger: "rollback",
+        githubDeliveryId: null,
+        logs: "",
+        hostPort,
+        deploymentUrl: null,
+        startedAt: new Date(),
+      })
+      .returning();
+
+    logger.info("Rollback queued", {
+      userId,
+      projectId: project.id,
+      sourceDeploymentId,
+      deploymentId: deployment.id,
+      imageTag: source.imageTag,
+    });
+
+    void this.runDeploymentPipeline(
+      deployment.id,
+      project,
+      repo,
+      installation.installationId,
+      source.commitSha || "HEAD",
+      source.imageTag,
+      hostPort,
+      true,
     );
 
     return deployment;
@@ -158,6 +377,7 @@ export class DeploymentsService {
     commitSha: string,
     imageTag: string,
     hostPort: number,
+    skipBuild: boolean,
   ) {
     let accumulatedLogs = "";
     let secretsToRedact: string[] = [];
@@ -194,9 +414,9 @@ export class DeploymentsService {
     };
 
     try {
-      const installationToken = await getInstallationToken(
-        Number(installationId),
-      );
+      const installationToken = skipBuild
+        ? ""
+        : await getInstallationToken(Number(installationId));
       const envVars = await getDecryptedProjectEnv(project.id);
 
       secretsToRedact = [
@@ -222,6 +442,7 @@ export class DeploymentsService {
           hostPort,
           installationToken,
           envVars,
+          skipBuild,
         },
         {
           onStatus: setStatus,
@@ -269,6 +490,8 @@ export class DeploymentsService {
         commitMessage: deployments.commitMessage,
         imageTag: deployments.imageTag,
         status: deployments.status,
+        trigger: deployments.trigger,
+        githubDeliveryId: deployments.githubDeliveryId,
         hostPort: deployments.hostPort,
         deploymentUrl: deployments.deploymentUrl,
         errorMessage: deployments.errorMessage,

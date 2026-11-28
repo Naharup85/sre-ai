@@ -50,6 +50,7 @@ export interface MockProjectRecord {
   port: number;
   deploymentTarget: string;
   rootDirectory: string;
+  autoDeploy: boolean;
   serverId: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -97,6 +98,8 @@ export interface MockDeploymentRecord {
   commitMessage: string | null;
   imageTag: string | null;
   status: string;
+  trigger: string;
+  githubDeliveryId: string | null;
   logs: string;
   hostPort: number | null;
   deploymentUrl: string | null;

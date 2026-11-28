@@ -111,6 +111,7 @@ export interface Project {
   port: number;
   deploymentTarget: DeploymentTarget;
   rootDirectory: string;
+  autoDeploy: boolean;
   serverId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -148,6 +149,7 @@ export interface UpdateProjectInput {
   port?: number;
   deploymentTarget?: DeploymentTarget;
   rootDirectory?: string;
+  autoDeploy?: boolean;
   serverId?: string | null;
 }
 
@@ -194,6 +196,8 @@ export type DeploymentStatus =
   | "running"
   | "failed";
 
+export type DeploymentTrigger = "manual" | "webhook" | "rollback";
+
 export interface Deployment {
   id: string;
   projectId: string;
@@ -202,6 +206,8 @@ export interface Deployment {
   commitMessage: string | null;
   imageTag: string | null;
   status: DeploymentStatus;
+  trigger: DeploymentTrigger;
+  githubDeliveryId?: string | null;
   logs?: string;
   hostPort: number | null;
   deploymentUrl: string | null;
@@ -569,6 +575,32 @@ export const deploymentsApi = {
     );
     if (!res.data?.deployment) {
       throw new Error("Deployment not found");
+    }
+    return res.data.deployment;
+  },
+
+  async redeploy(id: string): Promise<Deployment> {
+    const res = await apiRequest<ApiResponse<{ deployment: Deployment }>>(
+      `/api/v1/deployments/${encodeURIComponent(id)}/redeploy`,
+      {
+        method: "POST",
+      },
+    );
+    if (!res.data?.deployment) {
+      throw new Error("Failed to redeploy");
+    }
+    return res.data.deployment;
+  },
+
+  async rollback(id: string): Promise<Deployment> {
+    const res = await apiRequest<ApiResponse<{ deployment: Deployment }>>(
+      `/api/v1/deployments/${encodeURIComponent(id)}/rollback`,
+      {
+        method: "POST",
+      },
+    );
+    if (!res.data?.deployment) {
+      throw new Error("Failed to rollback");
     }
     return res.data.deployment;
   },

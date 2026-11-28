@@ -48,6 +48,40 @@ export class DeploymentsController {
       next(error);
     }
   }
+
+  async redeploy(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) throw ApiError.unAuthorized();
+      const deployment = await deploymentsService.redeploy(
+        req.user.id,
+        String(req.params.id),
+      );
+      return ApiResponse.create(
+        res,
+        { deployment },
+        "Redeploy queued successfully",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async rollback(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) throw ApiError.unAuthorized();
+      const deployment = await deploymentsService.rollback(
+        req.user.id,
+        String(req.params.id),
+      );
+      return ApiResponse.create(
+        res,
+        { deployment },
+        "Rollback queued successfully",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const deploymentsController = new DeploymentsController();

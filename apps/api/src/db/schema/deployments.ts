@@ -20,6 +20,8 @@ export const deployments = pgTable("deployments", {
   commitMessage: text("commit_message"),
   imageTag: text("image_tag"),
   status: text("status").notNull().default("queued"), // 'queued' | 'cloning' | 'building' | 'deploying' | 'running' | 'failed'
+  trigger: text("trigger").notNull().default("manual"), // 'manual' | 'webhook' | 'rollback'
+  githubDeliveryId: text("github_delivery_id").unique(),
   logs: text("logs").notNull().default(""),
   hostPort: integer("host_port"),
   deploymentUrl: text("deployment_url"),

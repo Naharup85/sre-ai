@@ -29,6 +29,7 @@ export const createProjectSchema = z.object({
   port: z.coerce.number().int().min(1).max(65535).default(3000),
   deploymentTarget: z.enum(["docker", "kubernetes"]).default("docker"),
   rootDirectory: rootDirectorySchema.optional().default("."),
+  autoDeploy: z.boolean().optional().default(true),
 });
 
 export const updateProjectSchema = z.object({
@@ -41,6 +42,7 @@ export const updateProjectSchema = z.object({
   port: z.coerce.number().int().min(1).max(65535).optional(),
   deploymentTarget: z.enum(["docker", "kubernetes"]).optional(),
   rootDirectory: rootDirectorySchema.optional(),
+  autoDeploy: z.boolean().optional(),
 });
 
 export const projectParamSchema = z.object({

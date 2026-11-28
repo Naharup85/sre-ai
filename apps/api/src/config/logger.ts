@@ -37,6 +37,8 @@ const SENSITIVE_KEYS = new Set([
   "platformkubeconfigbase64",
   "container_registry_token",
   "containerregistrytoken",
+  "github_webhook_secret",
+  "githubwebhooksecret",
 ]);
 
 export function redactSensitive(value: unknown): unknown {
