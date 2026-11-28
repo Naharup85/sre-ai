@@ -92,6 +92,23 @@ export class DeploymentsController {
       next(error);
     }
   }
+
+  async analyze(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) throw ApiError.unAuthorized();
+      const deployment = await deploymentsService.analyzeDeployment(
+        req.user.id,
+        String(req.params.id),
+      );
+      return ApiResponse.success(
+        res,
+        { deployment },
+        "AI failure analysis complete",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const deploymentsController = new DeploymentsController();

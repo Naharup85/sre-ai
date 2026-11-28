@@ -39,6 +39,8 @@ const SENSITIVE_KEYS = new Set([
   "containerregistrytoken",
   "github_webhook_secret",
   "githubwebhooksecret",
+  "ai_api_key",
+  "aiapikey",
 ]);
 
 export function redactSensitive(value: unknown): unknown {

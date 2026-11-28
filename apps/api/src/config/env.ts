@@ -74,6 +74,11 @@ const envSchema = z.object({
   CONTAINER_REGISTRY_NAMESPACE: z.string().optional().default(""),
   CONTAINER_REGISTRY_USERNAME: z.string().optional().default(""),
   CONTAINER_REGISTRY_TOKEN: z.string().optional().default(""),
+
+  // AI Failure Diagnostics (Phase 9)
+  AI_PROVIDER: z.enum(["openai", "gemini", "anthropic"]).default("gemini"),
+  AI_API_KEY: z.string().optional().default(""),
+  AI_MODEL: z.string().optional().default(""),
 });
 
 const parsed = envSchema.safeParse(process.env);

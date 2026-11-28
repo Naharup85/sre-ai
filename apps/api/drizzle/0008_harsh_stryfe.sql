@@ -1,0 +1,1 @@
+ALTER TABLE "deployments" ADD COLUMN "ai_analysis" jsonb DEFAULT 'null'::jsonb;

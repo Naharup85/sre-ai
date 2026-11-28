@@ -22,6 +22,8 @@ import {
   ChevronUp,
   RotateCcw,
   RefreshCw,
+  Sparkles,
+  Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -290,6 +292,51 @@ export function ProjectDetailPage() {
     onError: (err: unknown) => {
       setDeployErrorMsg(
         err instanceof Error ? err.message : "Failed to rollback",
+      );
+    },
+  });
+
+  const analyzeMutation = useMutation({
+    mutationFn: (deploymentId: string) => deploymentsApi.analyze(deploymentId),
+    onSuccess: (updated) => {
+      setDeployErrorMsg(null);
+      queryClient.invalidateQueries({ queryKey: ["deployment", updated.id] });
+      queryClient.invalidateQueries({ queryKey: ["deployments", id] });
+    },
+    onError: (err: unknown) => {
+      setDeployErrorMsg(
+        err instanceof Error ? err.message : "AI analysis failed",
+      );
+    },
+  });
+
+  const applyFixAndRedeployMutation = useMutation({
+    mutationFn: async ({
+      deploymentId,
+      patch,
+    }: {
+      deploymentId: string;
+      patch: {
+        buildCommand?: string;
+        startCommand?: string;
+        port?: number;
+        rootDirectory?: string;
+      };
+    }) => {
+      await projectsApi.update(id, patch);
+      return deploymentsApi.redeploy(deploymentId);
+    },
+    onSuccess: (newDep) => {
+      setDeployErrorMsg(null);
+      setSelectedDeploymentId(newDep.id);
+      queryClient.invalidateQueries({ queryKey: ["project", id] });
+      queryClient.invalidateQueries({ queryKey: ["deployments", id] });
+    },
+    onError: (err: unknown) => {
+      setDeployErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Failed to apply fix and redeploy",
       );
     },
   });
@@ -916,12 +963,155 @@ export function ProjectDetailPage() {
                     </div>
 
                     {isSelected && activeDeployment && (
-                      <div className="border-t border-[#27272a] p-3">
+                      <div className="space-y-3 border-t border-[#27272a] p-3">
                         {activeDeployment.errorMessage && (
-                          <div className="mb-2 rounded border border-red-500/20 bg-red-500/10 px-2.5 py-1.5 text-xs text-red-400">
+                          <div className="rounded border border-red-500/20 bg-red-500/10 px-2.5 py-1.5 text-xs text-red-400">
                             {activeDeployment.errorMessage}
                           </div>
                         )}
+
+                        {activeDeployment.status === "failed" && (
+                          <div className="rounded-md border border-[#27272a] bg-[#111113] p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-xs font-medium text-[#fafafa]">
+                                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                                AI Failure Diagnosis
+                              </div>
+                              {activeDeployment.aiAnalysis ? (
+                                <div className="flex items-center gap-1.5">
+                                  <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium uppercase text-amber-300">
+                                    {activeDeployment.aiAnalysis.category.replace(
+                                      "_",
+                                      " ",
+                                    )}
+                                  </span>
+                                  <span className="rounded border border-[#27272a] bg-[#09090b] px-2 py-0.5 text-[10px] uppercase text-[#a1a1aa]">
+                                    {activeDeployment.aiAnalysis.confidence}{" "}
+                                    confidence
+                                  </span>
+                                </div>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={analyzeMutation.isPending}
+                                  onClick={() =>
+                                    analyzeMutation.mutate(activeDeployment.id)
+                                  }
+                                  className="h-7 gap-1.5 bg-[#fafafa] text-xs text-[#09090b] hover:bg-[#fafafa]/90"
+                                >
+                                  {analyzeMutation.isPending ? (
+                                    <>
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                      Analyzing...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Sparkles className="h-3 w-3" />
+                                      Analyze Failure with AI
+                                    </>
+                                  )}
+                                </Button>
+                              )}
+                            </div>
+
+                            {activeDeployment.aiAnalysis && (
+                              <div className="mt-3 space-y-2.5 text-xs">
+                                <p className="font-medium text-[#fafafa]">
+                                  {activeDeployment.aiAnalysis.summary}
+                                </p>
+                                <p className="text-[#a1a1aa]">
+                                  {activeDeployment.aiAnalysis.rootCause}
+                                </p>
+
+                                <ol className="list-decimal space-y-1 pl-4 text-[#d4d4d8]">
+                                  {activeDeployment.aiAnalysis.steps.map(
+                                    (step, i) => (
+                                      <li key={i}>{step}</li>
+                                    ),
+                                  )}
+                                </ol>
+
+                                {activeDeployment.aiAnalysis
+                                  .suggestedConfigPatch?.missingEnvKeys &&
+                                  activeDeployment.aiAnalysis
+                                    .suggestedConfigPatch.missingEnvKeys
+                                    .length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                      <span className="text-[11px] text-amber-300">
+                                        Missing Env Keys:
+                                      </span>
+                                      {activeDeployment.aiAnalysis.suggestedConfigPatch.missingEnvKeys.map(
+                                        (k) => (
+                                          <span
+                                            key={k}
+                                            className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300"
+                                          >
+                                            {k}
+                                          </span>
+                                        ),
+                                      )}
+                                    </div>
+                                  )}
+
+                                {activeDeployment.aiAnalysis
+                                  .suggestedConfigPatch &&
+                                  (activeDeployment.aiAnalysis
+                                    .suggestedConfigPatch.buildCommand ||
+                                    activeDeployment.aiAnalysis
+                                      .suggestedConfigPatch.startCommand ||
+                                    activeDeployment.aiAnalysis
+                                      .suggestedConfigPatch.port ||
+                                    activeDeployment.aiAnalysis
+                                      .suggestedConfigPatch.rootDirectory) && (
+                                    <div className="pt-1">
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        disabled={
+                                          applyFixAndRedeployMutation.isPending
+                                        }
+                                        onClick={() => {
+                                          const p =
+                                            activeDeployment.aiAnalysis!
+                                              .suggestedConfigPatch!;
+                                          applyFixAndRedeployMutation.mutate({
+                                            deploymentId: activeDeployment.id,
+                                            patch: {
+                                              ...(p.buildCommand !== undefined
+                                                ? { buildCommand: p.buildCommand }
+                                                : {}),
+                                              ...(p.startCommand !== undefined
+                                                ? { startCommand: p.startCommand }
+                                                : {}),
+                                              ...(p.port !== undefined
+                                                ? { port: p.port }
+                                                : {}),
+                                              ...(p.rootDirectory !== undefined
+                                                ? {
+                                                    rootDirectory:
+                                                      p.rootDirectory,
+                                                  }
+                                                : {}),
+                                            },
+                                          });
+                                        }}
+                                        className="h-7 gap-1.5 bg-[#fafafa] text-xs text-[#09090b] hover:bg-[#fafafa]/90"
+                                      >
+                                        {applyFixAndRedeployMutation.isPending ? (
+                                          <Loader2 className="h-3 w-3 animate-spin" />
+                                        ) : (
+                                          <Wrench className="h-3 w-3" />
+                                        )}
+                                        Apply Suggested Fix &amp; Redeploy
+                                      </Button>
+                                    </div>
+                                  )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded border border-[#27272a] bg-[#050507] p-3 font-mono text-[11px] leading-relaxed text-[#d4d4d8]">
                           {activeDeployment.logs || "Waiting for build logs..."}
                         </pre>

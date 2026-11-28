@@ -57,6 +57,13 @@
       "when": 1795902720432,
       "tag": "0007_woozy_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795904173252,
+      "tag": "0008_harsh_stryfe",
+      "breakpoints": true
     }
   ]
 }

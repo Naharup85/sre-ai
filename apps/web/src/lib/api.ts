@@ -198,6 +198,28 @@ export type DeploymentStatus =
 
 export type DeploymentTrigger = "manual" | "webhook" | "rollback";
 
+export interface DeploymentAiAnalysis {
+  summary: string;
+  rootCause: string;
+  category:
+    | "build_error"
+    | "missing_env"
+    | "port_mismatch"
+    | "runtime_crash"
+    | "k8s_rollout"
+    | "unknown";
+  confidence: "high" | "medium" | "low";
+  steps: string[];
+  suggestedConfigPatch?: {
+    buildCommand?: string;
+    startCommand?: string;
+    port?: number;
+    rootDirectory?: string;
+    missingEnvKeys?: string[];
+  };
+  analyzedAt: string;
+}
+
 export interface Deployment {
   id: string;
   projectId: string;
@@ -212,6 +234,7 @@ export interface Deployment {
   hostPort: number | null;
   deploymentUrl: string | null;
   errorMessage: string | null;
+  aiAnalysis: DeploymentAiAnalysis | null;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
@@ -610,6 +633,19 @@ export const deploymentsApi = {
     );
     if (!res.data?.deployment) {
       throw new Error("Failed to rollback");
+    }
+    return res.data.deployment;
+  },
+
+  async analyze(id: string): Promise<Deployment> {
+    const res = await apiRequest<ApiResponse<{ deployment: Deployment }>>(
+      `/api/v1/deployments/${encodeURIComponent(id)}/analyze`,
+      {
+        method: "POST",
+      },
+    );
+    if (!res.data?.deployment) {
+      throw new Error("Failed to analyze deployment");
     }
     return res.data.deployment;
   },

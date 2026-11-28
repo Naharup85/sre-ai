@@ -45,4 +45,10 @@ router.post(
   deploymentsController.rollback,
 );
 
+router.post(
+  "/:id/analyze",
+  validateParams(deploymentIdParamSchema),
+  deploymentsController.analyze,
+);
+
 export default router;

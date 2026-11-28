@@ -104,6 +104,7 @@ export interface MockDeploymentRecord {
   hostPort: number | null;
   deploymentUrl: string | null;
   errorMessage: string | null;
+  aiAnalysis: any | null;
   startedAt: Date | null;
   finishedAt: Date | null;
   createdAt: Date;

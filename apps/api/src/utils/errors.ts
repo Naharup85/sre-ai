@@ -41,6 +41,12 @@ export class ApiError extends Error {
   public static conflict(message: string = "Conflict") {
     return new ApiError(message, 409);
   }
+
+  public static serviceUnavailable(
+    message: string = "Service Unavailable",
+  ) {
+    return new ApiError(message, 503);
+  }
 }
 
 

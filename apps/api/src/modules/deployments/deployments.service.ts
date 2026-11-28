@@ -18,6 +18,10 @@ import {
   type DeploymentStatus,
 } from "./docker-deployer.service";
 import { getK8sDeployExecutor } from "./k8s-deployer.service";
+import {
+  analyzeDeploymentFailure,
+  isAiConfigured,
+} from "../ai/rca.service";
 import type { TriggerDeploymentInput } from "./deployments.validation";
 
 function slugify(name: string): string {
@@ -467,7 +471,25 @@ export class DeploymentsService {
         projectId: project.id,
         error: safeError,
       });
+
+      // Non-blocking automatic AI Root Cause Analysis when configured
+      if (isAiConfigured()) {
+        void analyzeDeploymentFailure(deploymentId).catch((aiErr: unknown) => {
+          const msg =
+            aiErr instanceof Error ? aiErr.message : "AI analysis failed";
+          logger.warn("Automatic AI failure analysis failed", {
+            deploymentId,
+            error: msg,
+          });
+        });
+      }
     }
+  }
+
+  async analyzeDeployment(userId: string, deploymentId: string) {
+    // Verify project ownership
+    await this.getDeployment(userId, deploymentId);
+    return analyzeDeploymentFailure(deploymentId);
   }
 
   async listProjectDeployments(userId: string, projectId: string) {
@@ -495,6 +517,7 @@ export class DeploymentsService {
         hostPort: deployments.hostPort,
         deploymentUrl: deployments.deploymentUrl,
         errorMessage: deployments.errorMessage,
+        aiAnalysis: deployments.aiAnalysis,
         startedAt: deployments.startedAt,
         finishedAt: deployments.finishedAt,
         createdAt: deployments.createdAt,
@@ -529,6 +552,7 @@ export class DeploymentsService {
         hostPort: deployments.hostPort,
         deploymentUrl: deployments.deploymentUrl,
         errorMessage: deployments.errorMessage,
+        aiAnalysis: deployments.aiAnalysis,
         startedAt: deployments.startedAt,
         finishedAt: deployments.finishedAt,
         createdAt: deployments.createdAt,
