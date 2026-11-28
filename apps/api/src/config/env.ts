@@ -47,12 +47,28 @@ const envSchema = z.object({
   GITHUB_CALLBACK_URL: z
     .string()
     .default("http://localhost:3000/api/v1/github/callback"),
+
+  // Platform-Managed Infrastructure Configuration
+  PLATFORM_BASE_DOMAIN: z.string().default("localhost"),
+  PLATFORM_DOCKER_MODE: z.enum(["local", "ssh"]).default("local"),
+  PLATFORM_DOCKER_HOST: z.string().optional().default(""),
+  PLATFORM_DOCKER_USER: z.string().default("ubuntu"),
+  PLATFORM_DOCKER_PRIVATE_KEY: z.string().optional().default(""),
+  PLATFORM_K8S_MODE: z.enum(["in-cluster", "kubeconfig"]).default("kubeconfig"),
+  PLATFORM_KUBECONFIG_PATH: z.string().optional().default(""),
+  PLATFORM_KUBECONFIG_BASE64: z.string().optional().default(""),
+
+  // Container Registry Configuration
+  CONTAINER_REGISTRY_URL: z.string().default("ghcr.io"),
+  CONTAINER_REGISTRY_NAMESPACE: z.string().optional().default(""),
+  CONTAINER_REGISTRY_USERNAME: z.string().optional().default(""),
+  CONTAINER_REGISTRY_TOKEN: z.string().optional().default(""),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error("❌ Invalid environment variables:");
+  console.error(" Invalid environment variables:");
   console.error(parsed.error.flatten().fieldErrors);
   process.exit(1);
 }

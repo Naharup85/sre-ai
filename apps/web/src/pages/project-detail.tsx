@@ -14,7 +14,12 @@ import {
   Plus,
   Lock,
   KeyRound,
-  Server as ServerIcon,
+  Rocket,
+  Terminal,
+  Clock,
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,9 +33,10 @@ import {
 } from "@/components/ui/card";
 import {
   projectsApi,
-  serversApi,
+  deploymentsApi,
   type RuntimeType,
   type DeploymentTarget,
+  type DeploymentStatus,
 } from "@/lib/api";
 
 const RUNTIME_LABELS: Record<RuntimeType, string> = {
@@ -40,6 +46,43 @@ const RUNTIME_LABELS: Record<RuntimeType, string> = {
   go: "Go",
   php: "PHP",
   custom: "Custom",
+};
+
+const IN_PROGRESS_STATUSES = new Set<DeploymentStatus>([
+  "queued",
+  "cloning",
+  "building",
+  "deploying",
+]);
+
+const DEPLOY_STATUS_STYLES: Record<
+  DeploymentStatus,
+  { label: string; className: string }
+> = {
+  queued: {
+    label: "Queued",
+    className: "border-zinc-500/30 bg-zinc-500/10 text-zinc-300",
+  },
+  cloning: {
+    label: "Cloning",
+    className: "border-sky-500/30 bg-sky-500/10 text-sky-400",
+  },
+  building: {
+    label: "Building",
+    className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  },
+  deploying: {
+    label: "Deploying",
+    className: "border-indigo-500/30 bg-indigo-500/10 text-indigo-400",
+  },
+  running: {
+    label: "Running",
+    className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+  },
+  failed: {
+    label: "Failed",
+    className: "border-red-500/30 bg-red-500/10 text-red-400",
+  },
 };
 
 export function ProjectDetailPage() {
@@ -53,15 +96,38 @@ export function ProjectDetailPage() {
     enabled: Boolean(id),
   });
 
-  const { data: servers = [] } = useQuery({
-    queryKey: ["servers"],
-    queryFn: () => serversApi.list(),
-  });
-
   const { data: envVarsData = [] } = useQuery({
     queryKey: ["projectEnv", id],
     queryFn: () => projectsApi.getEnv(id),
     enabled: Boolean(id),
+  });
+
+  const { data: deployments = [] } = useQuery({
+    queryKey: ["deployments", id],
+    queryFn: () => deploymentsApi.listByProject(id),
+    enabled: Boolean(id),
+    refetchInterval: (query) => {
+      const list = query.state.data || [];
+      return list.some((d) => IN_PROGRESS_STATUSES.has(d.status)) ? 2000 : false;
+    },
+  });
+
+  const [selectedDeploymentId, setSelectedDeploymentId] = useState<string | null>(
+    null,
+  );
+  const [deployErrorMsg, setDeployErrorMsg] = useState<string | null>(null);
+
+  const activeDeploymentId =
+    selectedDeploymentId || (deployments.length > 0 ? deployments[0].id : null);
+
+  const { data: activeDeployment } = useQuery({
+    queryKey: ["deployment", activeDeploymentId],
+    queryFn: () => deploymentsApi.get(activeDeploymentId!),
+    enabled: Boolean(activeDeploymentId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status && IN_PROGRESS_STATUSES.has(status) ? 2000 : false;
+    },
   });
 
   const [name, setName] = useState("");
@@ -74,7 +140,6 @@ export function ProjectDetailPage() {
   const [port, setPort] = useState<number>(3000);
   const [deploymentTarget, setDeploymentTarget] =
     useState<DeploymentTarget>("docker");
-  const [serverId, setServerId] = useState<string>("");
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -95,7 +160,6 @@ export function ProjectDetailPage() {
       setStartCommand(project.startCommand || "");
       setPort(project.port);
       setDeploymentTarget(project.deploymentTarget);
-      setServerId(project.serverId || "");
     }
   }, [project]);
 
@@ -109,8 +173,6 @@ export function ProjectDetailPage() {
     );
   }, [envVarsData]);
 
-  const matchingServers = servers.filter((s) => s.type === deploymentTarget);
-
   const updateMutation = useMutation({
     mutationFn: () =>
       projectsApi.update(id, {
@@ -123,7 +185,6 @@ export function ProjectDetailPage() {
         startCommand: startCommand.trim() || null,
         port: Number(port) || 3000,
         deploymentTarget,
-        serverId: serverId || null,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["project", id] });
@@ -175,6 +236,20 @@ export function ProjectDetailPage() {
     onError: (err: unknown) => {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to delete project",
+      );
+    },
+  });
+
+  const deployMutation = useMutation({
+    mutationFn: () => deploymentsApi.trigger(id),
+    onSuccess: (deployment) => {
+      setDeployErrorMsg(null);
+      setSelectedDeploymentId(deployment.id);
+      queryClient.invalidateQueries({ queryKey: ["deployments", id] });
+    },
+    onError: (err: unknown) => {
+      setDeployErrorMsg(
+        err instanceof Error ? err.message : "Failed to trigger deployment",
       );
     },
   });
@@ -261,21 +336,44 @@ export function ProjectDetailPage() {
           </div>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={deleteMutation.isPending}
-          onClick={() => deleteMutation.mutate()}
-          className="h-8 border-red-500/30 text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300"
-        >
-          {deleteMutation.isPending ? (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-          )}
-          Delete
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            disabled={deployMutation.isPending}
+            title="Deploy latest commit"
+            onClick={() => deployMutation.mutate()}
+            className="h-8 gap-1.5 bg-[#fafafa] text-xs text-[#09090b] hover:bg-[#fafafa]/90 disabled:opacity-50"
+          >
+            {deployMutation.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Rocket className="h-3.5 w-3.5" />
+            )}
+            Deploy
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={deleteMutation.isPending}
+            onClick={() => deleteMutation.mutate()}
+            className="h-8 border-red-500/30 text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300"
+          >
+            {deleteMutation.isPending ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            Delete
+          </Button>
+        </div>
       </div>
+
+      {deployErrorMsg && (
+        <div className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+          {deployErrorMsg}
+        </div>
+      )}
 
       {/* Edit Form */}
       <Card className="border-[#27272a] bg-[#111113]">
@@ -432,10 +530,7 @@ export function ProjectDetailPage() {
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setDeploymentTarget("docker");
-                    setServerId("");
-                  }}
+                  onClick={() => setDeploymentTarget("docker")}
                   className={`flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-xs transition-colors ${
                     deploymentTarget === "docker"
                       ? "border-[#fafafa]/40 bg-[#27272a]/50 text-[#fafafa]"
@@ -453,10 +548,7 @@ export function ProjectDetailPage() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setDeploymentTarget("kubernetes");
-                    setServerId("");
-                  }}
+                  onClick={() => setDeploymentTarget("kubernetes")}
                   className={`flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-xs transition-colors ${
                     deploymentTarget === "kubernetes"
                       ? "border-[#fafafa]/40 bg-[#27272a]/50 text-[#fafafa]"
@@ -472,44 +564,6 @@ export function ProjectDetailPage() {
                   </div>
                 </button>
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="serverId" className="text-xs text-[#a1a1aa]">
-                  Target {deploymentTarget === "kubernetes" ? "Cluster" : "Server"}
-                </Label>
-                <Link
-                  to="/servers"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#a1a1aa] hover:text-[#fafafa]"
-                >
-                  <ServerIcon className="h-3 w-3" />
-                  Manage Servers
-                </Link>
-              </div>
-              {matchingServers.length === 0 ? (
-                <div className="rounded-md border border-[#27272a] bg-[#09090b] px-3 py-2 text-xs text-[#71717a]">
-                  No {deploymentTarget} targets configured yet.{" "}
-                  <Link to="/servers" className="text-[#fafafa] underline">
-                    Add one on Servers
-                  </Link>
-                  .
-                </div>
-              ) : (
-                <select
-                  id="serverId"
-                  value={serverId}
-                  onChange={(e) => setServerId(e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-[#27272a] bg-[#09090b] px-3 py-1 text-xs text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#fafafa]/20"
-                >
-                  <option value="">Unassigned</option>
-                  {matchingServers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.status})
-                    </option>
-                  ))}
-                </select>
-              )}
             </div>
 
             <div className="flex justify-end border-t border-[#27272a] pt-4">
@@ -677,6 +731,114 @@ export function ProjectDetailPage() {
               )}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Deployments & Live Logs */}
+      <Card className="border-[#27272a] bg-[#111113]">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-sm font-medium text-[#fafafa]">
+            <Terminal className="h-4 w-4 text-[#a1a1aa]" />
+            Deployments ({deployments.length})
+          </CardTitle>
+          <CardDescription className="text-xs text-[#a1a1aa]">
+            Build and container deployment history with live logs.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          {deployments.length === 0 ? (
+            <div className="rounded-md border border-[#27272a] bg-[#09090b] py-8 text-center text-xs text-[#71717a]">
+              No deployments yet. Click &ldquo;Deploy&rdquo; above to build and
+              run your application.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {deployments.map((dep) => {
+                const statusStyle =
+                  DEPLOY_STATUS_STYLES[dep.status] ||
+                  DEPLOY_STATUS_STYLES.queued;
+                const isSelected = activeDeploymentId === dep.id;
+                const liveUrl =
+                  dep.status === "running" && dep.deploymentUrl
+                    ? dep.deploymentUrl
+                    : null;
+
+                return (
+                  <div
+                    key={dep.id}
+                    className="rounded-md border border-[#27272a] bg-[#09090b]"
+                  >
+                    <div
+                      onClick={() =>
+                        setSelectedDeploymentId(isSelected ? null : dep.id)
+                      }
+                      className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2.5 hover:bg-[#111113]"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle.className}`}
+                        >
+                          {IN_PROGRESS_STATUSES.has(dep.status) ? (
+                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                          ) : dep.status === "failed" ? (
+                            <AlertCircle className="h-2.5 w-2.5" />
+                          ) : (
+                            <Clock className="h-2.5 w-2.5" />
+                          )}
+                          {statusStyle.label}
+                        </span>
+                        <span className="font-mono text-xs text-[#fafafa]">
+                          {dep.commitSha ? dep.commitSha.slice(0, 7) : "HEAD"}
+                        </span>
+                        {dep.commitMessage && (
+                          <span className="max-w-xs truncate text-xs text-[#a1a1aa]">
+                            {dep.commitMessage}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 text-[11px] text-[#71717a]">
+                        {liveUrl && (
+                          <a
+                            href={liveUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-emerald-400 hover:underline"
+                          >
+                            {liveUrl}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                        <span>
+                          {new Date(dep.createdAt).toLocaleString()}
+                        </span>
+                        {isSelected ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </div>
+                    </div>
+
+                    {isSelected && activeDeployment && (
+                      <div className="border-t border-[#27272a] p-3">
+                        {activeDeployment.errorMessage && (
+                          <div className="mb-2 rounded border border-red-500/20 bg-red-500/10 px-2.5 py-1.5 text-xs text-red-400">
+                            {activeDeployment.errorMessage}
+                          </div>
+                        )}
+                        <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded border border-[#27272a] bg-[#050507] p-3 font-mono text-[11px] leading-relaxed text-[#d4d4d8]">
+                          {activeDeployment.logs || "Waiting for build logs..."}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

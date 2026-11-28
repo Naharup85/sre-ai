@@ -41,7 +41,6 @@ export const updateProjectSchema = z.object({
   port: z.coerce.number().int().min(1).max(65535).optional(),
   deploymentTarget: z.enum(["docker", "kubernetes"]).optional(),
   rootDirectory: rootDirectorySchema.optional(),
-  serverId: z.string().min(1).nullable().optional(),
 });
 
 export const projectParamSchema = z.object({

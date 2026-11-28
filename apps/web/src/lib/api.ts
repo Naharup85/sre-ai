@@ -186,6 +186,35 @@ export interface ProjectEnvVar {
   updatedAt: string;
 }
 
+export type DeploymentStatus =
+  | "queued"
+  | "cloning"
+  | "building"
+  | "deploying"
+  | "running"
+  | "failed";
+
+export interface Deployment {
+  id: string;
+  projectId: string;
+  serverId: string | null;
+  commitSha: string | null;
+  commitMessage: string | null;
+  imageTag: string | null;
+  status: DeploymentStatus;
+  logs?: string;
+  hostPort: number | null;
+  deploymentUrl: string | null;
+  errorMessage: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+}
+
+export interface TriggerDeploymentInput {
+  hostPort?: number;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
 export async function apiRequest<T>(
@@ -506,5 +535,41 @@ export const serversApi = {
         method: "DELETE",
       },
     );
+  },
+};
+
+export const deploymentsApi = {
+  async trigger(
+    projectId: string,
+    body: TriggerDeploymentInput = {},
+  ): Promise<Deployment> {
+    const res = await apiRequest<ApiResponse<{ deployment: Deployment }>>(
+      `/api/v1/deployments/project/${encodeURIComponent(projectId)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    if (!res.data?.deployment) {
+      throw new Error("Failed to trigger deployment");
+    }
+    return res.data.deployment;
+  },
+
+  async listByProject(projectId: string): Promise<Deployment[]> {
+    const res = await apiRequest<ApiResponse<{ deployments: Deployment[] }>>(
+      `/api/v1/deployments/project/${encodeURIComponent(projectId)}`,
+    );
+    return res.data?.deployments || [];
+  },
+
+  async get(id: string): Promise<Deployment> {
+    const res = await apiRequest<ApiResponse<{ deployment: Deployment }>>(
+      `/api/v1/deployments/${encodeURIComponent(id)}`,
+    );
+    if (!res.data?.deployment) {
+      throw new Error("Deployment not found");
+    }
+    return res.data.deployment;
   },
 };

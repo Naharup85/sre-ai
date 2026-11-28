@@ -89,12 +89,30 @@ export interface MockProjectEnvVarRecord {
   updatedAt: Date;
 }
 
+export interface MockDeploymentRecord {
+  id: string;
+  projectId: string;
+  serverId: string | null;
+  commitSha: string | null;
+  commitMessage: string | null;
+  imageTag: string | null;
+  status: string;
+  logs: string;
+  hostPort: number | null;
+  deploymentUrl: string | null;
+  errorMessage: string | null;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  createdAt: Date;
+}
+
 export const mockUsersStore: MockUserRecord[] = [];
 export const mockInstallationsStore: MockInstallationRecord[] = [];
 export const mockRepositoriesStore: MockRepositoryRecord[] = [];
 export const mockProjectsStore: MockProjectRecord[] = [];
 export const mockServersStore: MockServerRecord[] = [];
 export const mockProjectEnvVarsStore: MockProjectEnvVarRecord[] = [];
+export const mockDeploymentsStore: MockDeploymentRecord[] = [];
 
 export function resetMockUsers() {
   mockUsersStore.length = 0;
@@ -103,6 +121,7 @@ export function resetMockUsers() {
   mockProjectsStore.length = 0;
   mockServersStore.length = 0;
   mockProjectEnvVarsStore.length = 0;
+  mockDeploymentsStore.length = 0;
 }
 
 function getStoreForTable(tableName: string): any[] {
@@ -112,6 +131,7 @@ function getStoreForTable(tableName: string): any[] {
   if (tableName === "projects") return mockProjectsStore;
   if (tableName === "servers") return mockServersStore;
   if (tableName === "project_env_vars") return mockProjectEnvVarsStore;
+  if (tableName === "deployments") return mockDeploymentsStore;
   return [];
 }
 

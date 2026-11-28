@@ -3,7 +3,6 @@ import { db } from "../../db";
 import { projects } from "../../db/schema/projects";
 import { repositories } from "../../db/schema/repositories";
 import { githubInstallations } from "../../db/schema/github-installations";
-import { servers } from "../../db/schema/servers";
 import { projectEnvVars } from "../../db/schema/project-env-vars";
 import { logger } from "../../config/logger";
 import ApiError from "../../utils/errors";
@@ -214,26 +213,6 @@ export class ProjectsService {
 
     if (!existing) {
       throw ApiError.notFound("Project not found");
-    }
-
-    const effectiveTarget = input.deploymentTarget ?? existing.deploymentTarget;
-
-    if (input.serverId !== undefined && input.serverId !== null) {
-      const [server] = await db
-        .select()
-        .from(servers)
-        .where(and(eq(servers.id, input.serverId), eq(servers.userId, userId)))
-        .limit(1);
-
-      if (!server) {
-        throw ApiError.notFound("Target server not found");
-      }
-
-      if (server.type !== effectiveTarget) {
-        throw ApiError.badRequest(
-          `Server type "${server.type}" does not match project deployment target "${effectiveTarget}"`,
-        );
-      }
     }
 
     const [updated] = await db

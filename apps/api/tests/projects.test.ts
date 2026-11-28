@@ -514,30 +514,8 @@ describe("Projects Module & Automatic Framework Detection", () => {
     });
   });
 
-  describe("3. Server Binding & Environment Variables", () => {
-    it("should bind matching serverId and reject mismatched deploymentTarget", async () => {
-      // Create docker & k8s servers for User A
-      const dockerSrvRes = await request(app)
-        .post("/api/v1/servers/docker")
-        .set("Authorization", `Bearer ${userAToken}`)
-        .send({
-          name: "Docker VPS",
-          host: "10.0.0.2",
-          sshPort: 22,
-          sshUser: "ubuntu",
-        });
-      const dockerServerId = dockerSrvRes.body.data.server.id;
-
-      const k8sSrvRes = await request(app)
-        .post("/api/v1/servers/kubernetes")
-        .set("Authorization", `Bearer ${userAToken}`)
-        .send({
-          name: "K8s Cluster",
-          namespace: "default",
-          kubeconfig: "apiVersion: v1\nkind: Config",
-        });
-      const k8sServerId = k8sSrvRes.body.data.server.id;
-
+  describe("3. Deployment Target Switching & Environment Variables", () => {
+    it("should allow switching deploymentTarget between docker and kubernetes without requiring a user server", async () => {
       const projRes = await request(app)
         .post("/api/v1/projects")
         .set("Authorization", `Bearer ${userAToken}`)
@@ -550,20 +528,19 @@ describe("Projects Module & Automatic Framework Detection", () => {
         });
       const projectId = projRes.body.data.project.id;
 
-      // Mismatched server type -> 400
-      const mismatchRes = await request(app)
+      const k8sRes = await request(app)
         .patch(`/api/v1/projects/${projectId}`)
         .set("Authorization", `Bearer ${userAToken}`)
-        .send({ serverId: k8sServerId });
-      expect(mismatchRes.status).toBe(400);
+        .send({ deploymentTarget: "kubernetes" });
+      expect(k8sRes.status).toBe(200);
+      expect(k8sRes.body.data.project.deploymentTarget).toBe("kubernetes");
 
-      // Matching server type -> 200
-      const matchRes = await request(app)
+      const dockerRes = await request(app)
         .patch(`/api/v1/projects/${projectId}`)
         .set("Authorization", `Bearer ${userAToken}`)
-        .send({ serverId: dockerServerId });
-      expect(matchRes.status).toBe(200);
-      expect(matchRes.body.data.project.serverId).toBe(dockerServerId);
+        .send({ deploymentTarget: "docker" });
+      expect(dockerRes.status).toBe(200);
+      expect(dockerRes.body.data.project.deploymentTarget).toBe("docker");
     });
 
     it("should encrypt, mask secrets, preserve masked secrets on update, and decrypt for Phase 6", async () => {

@@ -95,6 +95,23 @@ export async function getInstallationClient(
   }
 }
 
+export async function getInstallationToken(
+  installationId: number,
+): Promise<string> {
+  const octokit = await getInstallationClient(installationId);
+  if (typeof (octokit as any).auth === "function") {
+    const auth = (await (octokit as any).auth({
+      type: "installation",
+    })) as { token?: string };
+    if (auth?.token) {
+      return auth.token;
+    }
+  }
+  throw ApiError.internalServerError(
+    "Failed to generate GitHub installation access token",
+  );
+}
+
 // Generate a cryptographically secure CSRF state token bound to userId
 export async function generateInstallState(userId: string): Promise<string> {
   const secret = new TextEncoder().encode(env.JWT_SECRET);

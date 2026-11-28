@@ -31,6 +31,12 @@ const SENSITIVE_KEYS = new Set([
   "encryptedkubeconfig",
   "encryptionkey",
   "encryption_key",
+  "platform_docker_private_key",
+  "platformdockerprivatekey",
+  "platform_kubeconfig_base64",
+  "platformkubeconfigbase64",
+  "container_registry_token",
+  "containerregistrytoken",
 ]);
 
 export function redactSensitive(value: unknown): unknown {

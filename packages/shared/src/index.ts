@@ -104,3 +104,32 @@ export interface ProjectEnvVar {
   createdAt: string;
   updatedAt: string;
 }
+
+export type DeploymentStatus =
+  | "queued"
+  | "cloning"
+  | "building"
+  | "deploying"
+  | "running"
+  | "failed";
+
+export interface Deployment {
+  id: string;
+  projectId: string;
+  serverId: string | null;
+  commitSha: string | null;
+  commitMessage: string | null;
+  imageTag: string | null;
+  status: DeploymentStatus;
+  logs?: string;
+  hostPort: number | null;
+  deploymentUrl: string | null;
+  errorMessage: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+}
+
+export interface TriggerDeploymentInput {
+  hostPort?: number;
+}

@@ -8,6 +8,7 @@ import authRoutes from "./modules/auth/auth.routes";
 import githubRoutes from "./modules/github/github.routes";
 import projectsRoutes from "./modules/projects/projects.routes";
 import serversRoutes from "./modules/servers/servers.routes";
+import deploymentsRoutes from "./modules/deployments/deployments.routes";
 import ApiResponse from "./utils/response";
 
 const app = express();
@@ -40,6 +41,9 @@ app.use(`${baseUrl}/projects`, projectsRoutes);
 
 // Servers & Clusters routes
 app.use(`${baseUrl}/servers`, serversRoutes);
+
+// Deployments routes
+app.use(`${baseUrl}/deployments`, deploymentsRoutes);
 
 // 404 handler
 app.use(notFoundHandler);

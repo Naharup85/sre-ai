@@ -1,0 +1,34 @@
+import { Router } from "express";
+import { deploymentsController } from "./deployments.controller";
+import { requireAuth } from "../../middleware/auth.middleware";
+import { validateBody, validateParams } from "../../middleware/validate.middleware";
+import {
+  projectIdParamSchema,
+  deploymentIdParamSchema,
+  triggerDeploymentSchema,
+} from "./deployments.validation";
+
+const router = Router();
+
+router.use(requireAuth);
+
+router.post(
+  "/project/:projectId",
+  validateParams(projectIdParamSchema),
+  validateBody(triggerDeploymentSchema),
+  deploymentsController.trigger,
+);
+
+router.get(
+  "/project/:projectId",
+  validateParams(projectIdParamSchema),
+  deploymentsController.listByProject,
+);
+
+router.get(
+  "/:id",
+  validateParams(deploymentIdParamSchema),
+  deploymentsController.get,
+);
+
+export default router;

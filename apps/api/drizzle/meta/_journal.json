@@ -36,6 +36,20 @@
       "when": 1795900424278,
       "tag": "0004_long_sleepwalker",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795901105893,
+      "tag": "0005_outgoing_sugar_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795901911172,
+      "tag": "0006_handy_medusa",
+      "breakpoints": true
     }
   ]
 }
