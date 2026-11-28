@@ -1,5 +1,7 @@
 import { App, Octokit } from "octokit";
 import * as jose from "jose";
+import * as fs from "fs";
+import * as path from "path";
 import { env } from "../../config/env";
 import { logger } from "../../config/logger";
 import ApiError from "../../utils/errors";
@@ -17,6 +19,25 @@ export function setMockOctokitProvider(provider: OctokitProvider | null) {
 
 export function setMockGitHubApp(app: any) {
   mockGitHubApp = app;
+}
+
+function loadPrivateKey(): string {
+  // Priority 1: file path (GITHUB_APP_PRIVATE_KEY_PATH=/path/to/file.pem)
+  if (env.GITHUB_APP_PRIVATE_KEY_PATH) {
+    const filePath = path.resolve(env.GITHUB_APP_PRIVATE_KEY_PATH);
+    if (!fs.existsSync(filePath)) {
+      logger.error("GitHub App private key file not found", { path: filePath });
+      return "";
+    }
+    return fs.readFileSync(filePath, "utf8");
+  }
+
+  // Priority 2: inline value in env var (with \n as escape sequences)
+  if (env.GITHUB_APP_PRIVATE_KEY) {
+    return formatPrivateKey(env.GITHUB_APP_PRIVATE_KEY);
+  }
+
+  return "";
 }
 
 function formatPrivateKey(rawKey: string): string {
@@ -45,12 +66,26 @@ export function getGitHubApp(): App | null {
     return gitHubAppInstance;
   }
 
-  if (!env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY) {
+  if (!env.GITHUB_APP_ID || (!env.GITHUB_APP_PRIVATE_KEY && !env.GITHUB_APP_PRIVATE_KEY_PATH)) {
     return null;
   }
 
   try {
-    const privateKey = formatPrivateKey(env.GITHUB_APP_PRIVATE_KEY);
+    let privateKey = loadPrivateKey();
+    if (!privateKey) return null;
+
+    // Auto-convert PKCS#1 (BEGIN RSA PRIVATE KEY) → PKCS#8 (BEGIN PRIVATE KEY)
+    // Required for Node.js v18+ with OpenSSL 3
+    if (privateKey.includes("-----BEGIN RSA PRIVATE KEY-----")) {
+      const { createPrivateKey } = require("node:crypto");
+      const keyObj = createPrivateKey(privateKey);
+      privateKey = keyObj.export({ type: "pkcs8", format: "pem" }) as string;
+      logger.warn(
+        "GitHub App private key was PKCS#1 — auto-converted to PKCS#8. " +
+        "Consider storing a PKCS#8 key to avoid this every startup."
+      );
+    }
+
     gitHubAppInstance = new App({
       appId: env.GITHUB_APP_ID,
       privateKey,

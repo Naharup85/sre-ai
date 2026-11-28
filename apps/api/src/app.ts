@@ -24,7 +24,7 @@ app.use(requestLogger);
 app.use(cookieParser());
 // Health check
 app.get(`${baseUrl}/health`, (_req, res) => {
-  ApiResponse.success(res, null, "SRE AI API is running");
+  ApiResponse.success(res, "SRE AI API is running");
 });
 
 // Authentication routes

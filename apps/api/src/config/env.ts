@@ -21,6 +21,7 @@ const envSchema = z.object({
   // GitHub App Configuration
   GITHUB_APP_ID: z.string().optional().default(""),
   GITHUB_APP_PRIVATE_KEY: z.string().optional().default(""),
+  GITHUB_APP_PRIVATE_KEY_PATH: z.string().optional().default(""), // path to .pem file
   GITHUB_APP_NAME: z.string().default("sre-ai-app"),
   GITHUB_APP_SLUG: z.string().default("sre-ai-app"),
   GITHUB_CLIENT_ID: z.string().optional().default(""),
