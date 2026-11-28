@@ -56,6 +56,7 @@ export interface Project {
   port: number;
   deploymentTarget: DeploymentTarget;
   rootDirectory: string;
+  serverId: string | null;
   createdAt: string;
   updatedAt: string;
   repository: {
@@ -67,4 +68,39 @@ export interface Project {
     htmlUrl: string;
     isPrivate: boolean;
   } | null;
+}
+
+export type ServerType = "docker" | "kubernetes";
+export type ServerStatus = "pending" | "connected" | "error";
+
+export interface Server {
+  id: string;
+  userId: string;
+  name: string;
+  type: ServerType;
+  host: string | null;
+  sshPort: number | null;
+  sshUser: string | null;
+  publicKey: string | null;
+  namespace: string | null;
+  status: ServerStatus;
+  lastCheckedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServerTestResult {
+  connected: boolean;
+  dockerVersion?: string;
+  message: string;
+}
+
+export interface ProjectEnvVar {
+  id: string;
+  projectId: string;
+  key: string;
+  value: string;
+  isSecret: boolean;
+  createdAt: string;
+  updatedAt: string;
 }

@@ -25,6 +25,12 @@ const SENSITIVE_KEYS = new Set([
   "jwt_secret",
   "confirmpassword",
   "confirm_password",
+  "privatekey",
+  "encryptedprivatekey",
+  "kubeconfig",
+  "encryptedkubeconfig",
+  "encryptionkey",
+  "encryption_key",
 ]);
 
 export function redactSensitive(value: unknown): unknown {

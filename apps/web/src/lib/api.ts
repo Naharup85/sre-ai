@@ -111,6 +111,7 @@ export interface Project {
   port: number;
   deploymentTarget: DeploymentTarget;
   rootDirectory: string;
+  serverId: string | null;
   createdAt: string;
   updatedAt: string;
   repository: {
@@ -147,6 +148,42 @@ export interface UpdateProjectInput {
   port?: number;
   deploymentTarget?: DeploymentTarget;
   rootDirectory?: string;
+  serverId?: string | null;
+}
+
+export type ServerType = "docker" | "kubernetes";
+export type ServerStatus = "pending" | "connected" | "error";
+
+export interface Server {
+  id: string;
+  userId: string;
+  name: string;
+  type: ServerType;
+  host: string | null;
+  sshPort: number | null;
+  sshUser: string | null;
+  publicKey: string | null;
+  namespace: string | null;
+  status: ServerStatus;
+  lastCheckedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServerTestResult {
+  connected: boolean;
+  dockerVersion?: string;
+  message: string;
+}
+
+export interface ProjectEnvVar {
+  id: string;
+  projectId: string;
+  key: string;
+  value: string;
+  isSecret: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
@@ -380,6 +417,91 @@ export const projectsApi = {
   async delete(id: string): Promise<void> {
     await apiRequest<ApiResponse<void>>(
       `/api/v1/projects/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+
+  async getEnv(id: string): Promise<ProjectEnvVar[]> {
+    const res = await apiRequest<ApiResponse<{ envVars: ProjectEnvVar[] }>>(
+      `/api/v1/projects/${encodeURIComponent(id)}/env`,
+    );
+    return res.data?.envVars || [];
+  },
+
+  async upsertEnv(
+    id: string,
+    vars: Array<{ key: string; value?: string; isSecret: boolean }>,
+  ): Promise<ProjectEnvVar[]> {
+    const res = await apiRequest<ApiResponse<{ envVars: ProjectEnvVar[] }>>(
+      `/api/v1/projects/${encodeURIComponent(id)}/env`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ vars }),
+      },
+    );
+    return res.data?.envVars || [];
+  },
+};
+
+export const serversApi = {
+  async list(): Promise<Server[]> {
+    const res = await apiRequest<ApiResponse<{ servers: Server[] }>>(
+      "/api/v1/servers",
+    );
+    return res.data?.servers || [];
+  },
+
+  async createDocker(body: {
+    name: string;
+    host: string;
+    sshPort: number;
+    sshUser: string;
+  }): Promise<Server> {
+    const res = await apiRequest<ApiResponse<{ server: Server }>>(
+      "/api/v1/servers/docker",
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    if (!res.data?.server) throw new Error("Failed to create Docker server");
+    return res.data.server;
+  },
+
+  async createKubernetes(body: {
+    name: string;
+    namespace: string;
+    kubeconfig: string;
+  }): Promise<Server> {
+    const res = await apiRequest<ApiResponse<{ server: Server }>>(
+      "/api/v1/servers/kubernetes",
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    if (!res.data?.server) {
+      throw new Error("Failed to create Kubernetes cluster");
+    }
+    return res.data.server;
+  },
+
+  async testConnection(id: string): Promise<ServerTestResult> {
+    const res = await apiRequest<ApiResponse<ServerTestResult>>(
+      `/api/v1/servers/${encodeURIComponent(id)}/test`,
+      {
+        method: "POST",
+      },
+    );
+    if (!res.data) throw new Error("Failed to test server connection");
+    return res.data;
+  },
+
+  async delete(id: string): Promise<void> {
+    await apiRequest<ApiResponse<void>>(
+      `/api/v1/servers/${encodeURIComponent(id)}`,
       {
         method: "DELETE",
       },

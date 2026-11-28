@@ -17,6 +17,25 @@ const envSchema = z.object({
         : "",
     ),
   JWT_EXPIRES_IN: z.string().default("15m"),
+  ENCRYPTION_KEY: z
+    .string()
+    .refine(
+      (val) => {
+        const trimmed = val.trim();
+        if (/^[0-9a-fA-F]{64}$/.test(trimmed)) return true;
+        try {
+          return Buffer.from(trimmed, "base64").length === 32;
+        } catch {
+          return false;
+        }
+      },
+      "ENCRYPTION_KEY must be a 32-byte hex (64 chars) or base64 string",
+    )
+    .default(
+      process.env.NODE_ENV === "test"
+        ? "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        : "",
+    ),
 
   // GitHub App Configuration
   GITHUB_APP_ID: z.string().optional().default(""),

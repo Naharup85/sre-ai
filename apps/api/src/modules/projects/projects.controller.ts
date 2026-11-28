@@ -2,7 +2,11 @@ import type { Request, Response, NextFunction } from "express";
 import ApiResponse from "../../utils/response";
 import ApiError from "../../utils/errors";
 import { projectsService } from "./projects.service";
-import type { CreateProjectInput, UpdateProjectInput } from "./projects.validation";
+import type {
+  CreateProjectInput,
+  UpdateProjectInput,
+  UpsertEnvVarsInput,
+} from "./projects.validation";
 
 export class ProjectsController {
   async detect(req: Request, res: Response, next: NextFunction) {
@@ -90,6 +94,38 @@ export class ProjectsController {
         res,
         { project },
         "Project deleted successfully",
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getEnv(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) throw ApiError.unAuthorized();
+      const envVars = await projectsService.getProjectEnvVars(
+        req.user.id,
+        String(req.params.id),
+      );
+      return ApiResponse.success(res, { envVars });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async upsertEnv(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) throw ApiError.unAuthorized();
+      const body = req.body as UpsertEnvVarsInput;
+      const envVars = await projectsService.upsertProjectEnvVars(
+        req.user.id,
+        String(req.params.id),
+        body.vars,
+      );
+      return ApiResponse.update(
+        res,
+        { envVars },
+        "Environment variables saved successfully",
       );
     } catch (error) {
       next(error);

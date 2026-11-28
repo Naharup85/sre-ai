@@ -513,4 +513,123 @@ describe("Projects Module & Automatic Framework Detection", () => {
       expect(delRes.status).toBe(404);
     });
   });
+
+  describe("3. Server Binding & Environment Variables", () => {
+    it("should bind matching serverId and reject mismatched deploymentTarget", async () => {
+      // Create docker & k8s servers for User A
+      const dockerSrvRes = await request(app)
+        .post("/api/v1/servers/docker")
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({
+          name: "Docker VPS",
+          host: "10.0.0.2",
+          sshPort: 22,
+          sshUser: "ubuntu",
+        });
+      const dockerServerId = dockerSrvRes.body.data.server.id;
+
+      const k8sSrvRes = await request(app)
+        .post("/api/v1/servers/kubernetes")
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({
+          name: "K8s Cluster",
+          namespace: "default",
+          kubeconfig: "apiVersion: v1\nkind: Config",
+        });
+      const k8sServerId = k8sSrvRes.body.data.server.id;
+
+      const projRes = await request(app)
+        .post("/api/v1/projects")
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({
+          repositoryId: userARepoId,
+          name: "sample-app",
+          runtime: "node",
+          port: 3000,
+          deploymentTarget: "docker",
+        });
+      const projectId = projRes.body.data.project.id;
+
+      // Mismatched server type -> 400
+      const mismatchRes = await request(app)
+        .patch(`/api/v1/projects/${projectId}`)
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({ serverId: k8sServerId });
+      expect(mismatchRes.status).toBe(400);
+
+      // Matching server type -> 200
+      const matchRes = await request(app)
+        .patch(`/api/v1/projects/${projectId}`)
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({ serverId: dockerServerId });
+      expect(matchRes.status).toBe(200);
+      expect(matchRes.body.data.project.serverId).toBe(dockerServerId);
+    });
+
+    it("should encrypt, mask secrets, preserve masked secrets on update, and decrypt for Phase 6", async () => {
+      const { getDecryptedProjectEnv } = await import(
+        "../src/modules/projects/projects.service"
+      );
+
+      const projRes = await request(app)
+        .post("/api/v1/projects")
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({
+          repositoryId: userARepoId,
+          name: "sample-app",
+          runtime: "node",
+          port: 3000,
+          deploymentTarget: "docker",
+        });
+      const projectId = projRes.body.data.project.id;
+
+      // Put initial env vars
+      const putRes = await request(app)
+        .put(`/api/v1/projects/${projectId}/env`)
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({
+          vars: [
+            { key: "DATABASE_URL", value: "postgres://secret", isSecret: true },
+            { key: "NODE_ENV", value: "production", isSecret: false },
+          ],
+        });
+
+      expect(putRes.status).toBe(200);
+      expect(putRes.body.data.envVars).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            key: "DATABASE_URL",
+            value: "••••••••",
+            isSecret: true,
+          }),
+          expect.objectContaining({
+            key: "NODE_ENV",
+            value: "production",
+            isSecret: false,
+          }),
+        ]),
+      );
+
+      // Update with masked placeholder -> preserves DATABASE_URL, removes NODE_ENV, adds PORT
+      const updateRes = await request(app)
+        .put(`/api/v1/projects/${projectId}/env`)
+        .set("Authorization", `Bearer ${userAToken}`)
+        .send({
+          vars: [
+            { key: "DATABASE_URL", value: "••••••••", isSecret: true },
+            { key: "PORT", value: "3000", isSecret: false },
+          ],
+        });
+
+      expect(updateRes.status).toBe(200);
+      expect(updateRes.body.data.envVars).toHaveLength(2);
+
+      // Verify server-side decryption helper
+      const decrypted = await getDecryptedProjectEnv(projectId);
+      expect(decrypted).toEqual({
+        DATABASE_URL: "postgres://secret",
+        PORT: "3000",
+      });
+    });
+  });
 });

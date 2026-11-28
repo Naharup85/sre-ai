@@ -50,6 +50,41 @@ export interface MockProjectRecord {
   port: number;
   deploymentTarget: string;
   rootDirectory: string;
+  serverId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockServerRecord {
+  id: string;
+  userId: string;
+  name: string;
+  type: string;
+  host: string | null;
+  sshPort: number | null;
+  sshUser: string | null;
+  publicKey: string | null;
+  encryptedPrivateKey: string | null;
+  privateKeyIv: string | null;
+  privateKeyAuthTag: string | null;
+  namespace: string | null;
+  encryptedKubeconfig: string | null;
+  kubeconfigIv: string | null;
+  kubeconfigAuthTag: string | null;
+  status: string;
+  lastCheckedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockProjectEnvVarRecord {
+  id: string;
+  projectId: string;
+  key: string;
+  encryptedValue: string;
+  iv: string;
+  authTag: string;
+  isSecret: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -58,12 +93,16 @@ export const mockUsersStore: MockUserRecord[] = [];
 export const mockInstallationsStore: MockInstallationRecord[] = [];
 export const mockRepositoriesStore: MockRepositoryRecord[] = [];
 export const mockProjectsStore: MockProjectRecord[] = [];
+export const mockServersStore: MockServerRecord[] = [];
+export const mockProjectEnvVarsStore: MockProjectEnvVarRecord[] = [];
 
 export function resetMockUsers() {
   mockUsersStore.length = 0;
   mockInstallationsStore.length = 0;
   mockRepositoriesStore.length = 0;
   mockProjectsStore.length = 0;
+  mockServersStore.length = 0;
+  mockProjectEnvVarsStore.length = 0;
 }
 
 function getStoreForTable(tableName: string): any[] {
@@ -71,6 +110,8 @@ function getStoreForTable(tableName: string): any[] {
   if (tableName === "github_installations") return mockInstallationsStore;
   if (tableName === "repositories") return mockRepositoriesStore;
   if (tableName === "projects") return mockProjectsStore;
+  if (tableName === "servers") return mockServersStore;
+  if (tableName === "project_env_vars") return mockProjectEnvVarsStore;
   return [];
 }
 
@@ -170,18 +211,37 @@ export const mockDb = {
 
     return {
       set: (data: any) => ({
-        where: (condition: unknown) => ({
-          returning: async (fields?: Record<string, any>) => {
+        where: (condition: unknown) => {
+          const applyUpdate = () => {
             const foundIdx = store.findIndex((item) => matchCondition(item, condition));
-            if (foundIdx === -1) return [];
+            if (foundIdx === -1) return null;
             store[foundIdx] = {
               ...store[foundIdx],
               ...data,
               updatedAt: new Date(),
             };
-            return [projectRecord(store[foundIdx], fields)];
-          },
-        }),
+            return store[foundIdx];
+          };
+          let updatedRecord: any;
+          let applied = false;
+          const ensureApplied = () => {
+            if (!applied) {
+              applied = true;
+              updatedRecord = applyUpdate();
+            }
+            return updatedRecord;
+          };
+          return {
+            returning: async (fields?: Record<string, any>) => {
+              const rec = ensureApplied();
+              return rec ? [projectRecord(rec, fields)] : [];
+            },
+            then: (resolve: (val: any) => any, reject?: (err: any) => any) => {
+              ensureApplied();
+              return Promise.resolve([]).then(resolve, reject);
+            },
+          };
+        },
       }),
     };
   },

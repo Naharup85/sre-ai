@@ -11,6 +11,10 @@ import {
   Trash2,
   Save,
   CheckCircle2,
+  Plus,
+  Lock,
+  KeyRound,
+  Server as ServerIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +28,7 @@ import {
 } from "@/components/ui/card";
 import {
   projectsApi,
+  serversApi,
   type RuntimeType,
   type DeploymentTarget,
 } from "@/lib/api";
@@ -48,6 +53,17 @@ export function ProjectDetailPage() {
     enabled: Boolean(id),
   });
 
+  const { data: servers = [] } = useQuery({
+    queryKey: ["servers"],
+    queryFn: () => serversApi.list(),
+  });
+
+  const { data: envVarsData = [] } = useQuery({
+    queryKey: ["projectEnv", id],
+    queryFn: () => projectsApi.getEnv(id),
+    enabled: Boolean(id),
+  });
+
   const [name, setName] = useState("");
   const [rootDirectory, setRootDirectory] = useState(".");
   const [runtime, setRuntime] = useState<RuntimeType>("node");
@@ -58,8 +74,15 @@ export function ProjectDetailPage() {
   const [port, setPort] = useState<number>(3000);
   const [deploymentTarget, setDeploymentTarget] =
     useState<DeploymentTarget>("docker");
+  const [serverId, setServerId] = useState<string>("");
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [envRows, setEnvRows] = useState<
+    Array<{ key: string; value: string; isSecret: boolean }>
+  >([]);
+  const [envSavedNotice, setEnvSavedNotice] = useState(false);
+  const [envErrorMsg, setEnvErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (project) {
@@ -72,8 +95,21 @@ export function ProjectDetailPage() {
       setStartCommand(project.startCommand || "");
       setPort(project.port);
       setDeploymentTarget(project.deploymentTarget);
+      setServerId(project.serverId || "");
     }
   }, [project]);
+
+  useEffect(() => {
+    setEnvRows(
+      envVarsData.map((v) => ({
+        key: v.key,
+        value: v.value,
+        isSecret: v.isSecret,
+      })),
+    );
+  }, [envVarsData]);
+
+  const matchingServers = servers.filter((s) => s.type === deploymentTarget);
 
   const updateMutation = useMutation({
     mutationFn: () =>
@@ -87,6 +123,7 @@ export function ProjectDetailPage() {
         startCommand: startCommand.trim() || null,
         port: Number(port) || 3000,
         deploymentTarget,
+        serverId: serverId || null,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["project", id] });
@@ -98,6 +135,33 @@ export function ProjectDetailPage() {
     onError: (err: unknown) => {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to update project",
+      );
+    },
+  });
+
+  const envMutation = useMutation({
+    mutationFn: () =>
+      projectsApi.upsertEnv(
+        id,
+        envRows
+          .filter((r) => r.key.trim() !== "")
+          .map((r) => ({
+            key: r.key.trim(),
+            value: r.value,
+            isSecret: r.isSecret,
+          })),
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["projectEnv", id] });
+      setEnvErrorMsg(null);
+      setEnvSavedNotice(true);
+      setTimeout(() => setEnvSavedNotice(false), 3000);
+    },
+    onError: (err: unknown) => {
+      setEnvErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Failed to save environment variables",
       );
     },
   });
@@ -368,7 +432,10 @@ export function ProjectDetailPage() {
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setDeploymentTarget("docker")}
+                  onClick={() => {
+                    setDeploymentTarget("docker");
+                    setServerId("");
+                  }}
                   className={`flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-xs transition-colors ${
                     deploymentTarget === "docker"
                       ? "border-[#fafafa]/40 bg-[#27272a]/50 text-[#fafafa]"
@@ -386,7 +453,10 @@ export function ProjectDetailPage() {
 
                 <button
                   type="button"
-                  onClick={() => setDeploymentTarget("kubernetes")}
+                  onClick={() => {
+                    setDeploymentTarget("kubernetes");
+                    setServerId("");
+                  }}
                   className={`flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-xs transition-colors ${
                     deploymentTarget === "kubernetes"
                       ? "border-[#fafafa]/40 bg-[#27272a]/50 text-[#fafafa]"
@@ -402,6 +472,44 @@ export function ProjectDetailPage() {
                   </div>
                 </button>
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="serverId" className="text-xs text-[#a1a1aa]">
+                  Target {deploymentTarget === "kubernetes" ? "Cluster" : "Server"}
+                </Label>
+                <Link
+                  to="/servers"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#a1a1aa] hover:text-[#fafafa]"
+                >
+                  <ServerIcon className="h-3 w-3" />
+                  Manage Servers
+                </Link>
+              </div>
+              {matchingServers.length === 0 ? (
+                <div className="rounded-md border border-[#27272a] bg-[#09090b] px-3 py-2 text-xs text-[#71717a]">
+                  No {deploymentTarget} targets configured yet.{" "}
+                  <Link to="/servers" className="text-[#fafafa] underline">
+                    Add one on Servers
+                  </Link>
+                  .
+                </div>
+              ) : (
+                <select
+                  id="serverId"
+                  value={serverId}
+                  onChange={(e) => setServerId(e.target.value)}
+                  className="flex h-9 w-full rounded-md border border-[#27272a] bg-[#09090b] px-3 py-1 text-xs text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#fafafa]/20"
+                >
+                  <option value="">Unassigned</option>
+                  {matchingServers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.status})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div className="flex justify-end border-t border-[#27272a] pt-4">
@@ -425,6 +533,150 @@ export function ProjectDetailPage() {
               </Button>
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      {/* Environment Variables Editor */}
+      <Card className="border-[#27272a] bg-[#111113]">
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm font-medium text-[#fafafa]">
+                <KeyRound className="h-4 w-4 text-[#a1a1aa]" />
+                Environment Variables
+              </CardTitle>
+              <CardDescription className="text-xs text-[#a1a1aa]">
+                Encrypted at rest with AES-256-GCM. Secret values are masked
+                after saving.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setEnvRows((prev) => [
+                  ...prev,
+                  { key: "", value: "", isSecret: true },
+                ])
+              }
+              className="h-7 gap-1 border-[#27272a] text-xs text-[#fafafa]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Row
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          {envErrorMsg && (
+            <div className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              {envErrorMsg}
+            </div>
+          )}
+
+          {envSavedNotice && (
+            <div className="flex items-center gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Environment variables saved.
+            </div>
+          )}
+
+          {envRows.length === 0 ? (
+            <div className="rounded-md border border-[#27272a] bg-[#09090b] py-8 text-center text-xs text-[#71717a]">
+              No environment variables configured. Click &ldquo;Add Row&rdquo;
+              to add one.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {envRows.map((row, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-12 items-center gap-2"
+                >
+                  <Input
+                    value={row.key}
+                    onChange={(e) =>
+                      setEnvRows((prev) =>
+                        prev.map((r, i) =>
+                          i === idx
+                            ? { ...r, key: e.target.value.toUpperCase() }
+                            : r,
+                        ),
+                      )
+                    }
+                    placeholder="DATABASE_URL"
+                    className="col-span-4 border-[#27272a] bg-[#09090b] font-mono text-xs text-[#fafafa]"
+                  />
+                  <Input
+                    value={row.value}
+                    type={row.isSecret && row.value !== "••••••••" ? "password" : "text"}
+                    onChange={(e) =>
+                      setEnvRows((prev) =>
+                        prev.map((r, i) =>
+                          i === idx ? { ...r, value: e.target.value } : r,
+                        ),
+                      )
+                    }
+                    placeholder="value"
+                    className="col-span-5 border-[#27272a] bg-[#09090b] font-mono text-xs text-[#fafafa]"
+                  />
+                  <label className="col-span-2 flex cursor-pointer items-center justify-center gap-1.5 text-[11px] text-[#a1a1aa]">
+                    <input
+                      type="checkbox"
+                      checked={row.isSecret}
+                      onChange={(e) =>
+                        setEnvRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx
+                              ? { ...r, isSecret: e.target.checked }
+                              : r,
+                          ),
+                        )
+                      }
+                      className="rounded border-[#27272a] bg-[#09090b]"
+                    />
+                    <Lock className="h-3 w-3" />
+                    Secret
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setEnvRows((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                    className="col-span-1 h-8 w-8 p-0 text-[#71717a] hover:bg-red-500/10 hover:text-red-400"
+                    title="Remove row"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex justify-end border-t border-[#27272a] pt-4">
+            <Button
+              type="button"
+              size="sm"
+              disabled={envMutation.isPending}
+              onClick={() => envMutation.mutate()}
+              className="bg-[#fafafa] text-xs text-[#09090b] hover:bg-[#fafafa]/90"
+            >
+              {envMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="mr-1.5 h-3.5 w-3.5" />
+                  Save Environment Variables
+                </>
+              )}
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

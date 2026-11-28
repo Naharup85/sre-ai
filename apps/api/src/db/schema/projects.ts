@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "./users";
 import { repositories } from "./repositories";
+import { servers } from "./servers";
 
 export const projects = pgTable(
   "projects",
@@ -31,6 +32,9 @@ export const projects = pgTable(
       .notNull()
       .default("docker"), // 'docker'|'kubernetes'
     rootDirectory: text("root_directory").notNull().default("."),
+    serverId: uuid("server_id").references(() => servers.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

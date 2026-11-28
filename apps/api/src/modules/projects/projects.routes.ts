@@ -12,6 +12,7 @@ import {
   projectParamSchema,
   detectParamSchema,
   detectQuerySchema,
+  upsertEnvVarsSchema,
 } from "./projects.validation";
 
 const router = Router();
@@ -57,6 +58,21 @@ router.delete(
   "/:id",
   validateParams(projectParamSchema),
   projectsController.delete,
+);
+
+// 7. Get project environment variables
+router.get(
+  "/:id/env",
+  validateParams(projectParamSchema),
+  projectsController.getEnv,
+);
+
+// 8. Bulk upsert/replace project environment variables
+router.put(
+  "/:id/env",
+  validateParams(projectParamSchema),
+  validateBody(upsertEnvVarsSchema),
+  projectsController.upsertEnv,
 );
 
 export default router;

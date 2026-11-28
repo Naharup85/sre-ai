@@ -4,6 +4,7 @@ import {
   FolderGit2,
   Settings,
   Rocket,
+  Server,
   LogOut,
   User as UserIcon,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { useAuth } from "@/hooks/use-auth";
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Projects", href: "/projects", icon: FolderGit2 },
+  { name: "Servers", href: "/servers", icon: Server },
   { name: "Deployments", href: "/deployments", icon: Rocket },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
