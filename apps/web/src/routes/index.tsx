@@ -4,6 +4,7 @@ import { DashboardPage } from "@/pages/dashboard";
 import { ProjectsPage } from "@/pages/projects";
 import { NewProjectPage } from "@/pages/project-new";
 import { ProjectDetailPage } from "@/pages/project-detail";
+import { DeploymentsPage } from "@/pages/deployments";
 import { SettingsPage } from "@/pages/settings";
 import { LoginPage } from "@/pages/login";
 import { RegisterPage } from "@/pages/register";
@@ -39,6 +40,10 @@ export const router = createBrowserRouter([
           {
             path: "/projects/:id",
             element: <ProjectDetailPage />,
+          },
+          {
+            path: "/deployments",
+            element: <DeploymentsPage />,
           },
           {
             path: "/settings",

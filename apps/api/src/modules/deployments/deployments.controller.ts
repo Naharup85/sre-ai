@@ -23,6 +23,16 @@ export class DeploymentsController {
     }
   }
 
+  async listAll(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user?.id) throw ApiError.unAuthorized();
+      const list = await deploymentsService.listUserDeployments(req.user.id);
+      return ApiResponse.success(res, { deployments: list });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async listByProject(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.user?.id) throw ApiError.unAuthorized();

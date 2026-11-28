@@ -12,6 +12,8 @@ const router = Router();
 
 router.use(requireAuth);
 
+router.get("/", deploymentsController.listAll);
+
 router.post(
   "/project/:projectId",
   validateParams(projectIdParamSchema),

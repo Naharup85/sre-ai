@@ -506,6 +506,48 @@ export class DeploymentsService {
     return rows;
   }
 
+  async listUserDeployments(userId: string) {
+    const userProjects = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.userId, userId));
+
+    if (userProjects.length === 0) return [];
+
+    const projectMap = new Map(userProjects.map((p) => [p.id, p]));
+    const allRows = await db
+      .select({
+        id: deployments.id,
+        projectId: deployments.projectId,
+        serverId: deployments.serverId,
+        commitSha: deployments.commitSha,
+        commitMessage: deployments.commitMessage,
+        imageTag: deployments.imageTag,
+        status: deployments.status,
+        trigger: deployments.trigger,
+        githubDeliveryId: deployments.githubDeliveryId,
+        hostPort: deployments.hostPort,
+        deploymentUrl: deployments.deploymentUrl,
+        errorMessage: deployments.errorMessage,
+        startedAt: deployments.startedAt,
+        finishedAt: deployments.finishedAt,
+        createdAt: deployments.createdAt,
+      })
+      .from(deployments)
+      .orderBy(desc(deployments.createdAt));
+
+    return allRows
+      .filter((d) => projectMap.has(d.projectId))
+      .map((d) => {
+        const proj = projectMap.get(d.projectId)!;
+        return {
+          ...d,
+          projectName: proj.name,
+          deploymentTarget: proj.deploymentTarget,
+        };
+      });
+  }
+
   async getDeployment(userId: string, deploymentId: string) {
     const [deployment] = await db
       .select()

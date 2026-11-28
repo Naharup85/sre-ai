@@ -215,6 +215,8 @@ export interface Deployment {
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
+  projectName?: string;
+  deploymentTarget?: DeploymentTarget;
 }
 
 export interface TriggerDeploymentInput {
@@ -545,6 +547,13 @@ export const serversApi = {
 };
 
 export const deploymentsApi = {
+  async listAll(): Promise<Deployment[]> {
+    const res = await apiRequest<ApiResponse<{ deployments: Deployment[] }>>(
+      "/api/v1/deployments",
+    );
+    return res.data?.deployments || [];
+  },
+
   async trigger(
     projectId: string,
     body: TriggerDeploymentInput = {},
