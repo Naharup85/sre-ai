@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { env } from "../config/env";
 
 // Rate limiter for authentication endpoints: 30 requests per 15 minutes window
