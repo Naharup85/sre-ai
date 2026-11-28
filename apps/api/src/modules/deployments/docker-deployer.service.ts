@@ -2,9 +2,9 @@ import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { Client as SshClient } from "ssh2";
-import { env } from "../../config/env";
-import type { projects } from "../../db/schema/projects";
-import type { repositories } from "../../db/schema/repositories";
+import { env } from "../../config/env.js";
+import type { projects } from "../../db/schema/projects.js";
+import type { repositories } from "../../db/schema/repositories.js";
 
 export type DeploymentStatus =
   | "queued"

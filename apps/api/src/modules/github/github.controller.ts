@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
-import { gitHubService } from "./github.service";
-import type { CallbackQuery, SearchReposQuery } from "./github.validation";
-import { env } from "../../config/env";
-import ApiResponse from "../../utils/response";
-import ApiError from "../../utils/errors";
+import { gitHubService } from "./github.service.js";
+import type { CallbackQuery, SearchReposQuery } from "./github.validation.js";
+import { env } from "../../config/env.js";
+import ApiResponse from "../../utils/response.js";
+import ApiError from "../../utils/errors.js";
 
 export class GitHubController {
   async install(req: Request, res: Response, next: NextFunction) {

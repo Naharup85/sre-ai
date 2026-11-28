@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { verifyToken } from "../modules/auth/auth.service";
-import ApiError from "../utils/errors";
-import { logger } from "../config/logger";
+import { verifyToken } from "../modules/auth/auth.service.js";
+import ApiError from "../utils/errors.js";
+import { logger } from "../config/logger.js";
 
 declare global {
   namespace Express {

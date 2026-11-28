@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
-import { authService } from "./auth.service";
-import { env } from "../../config/env";
-import ApiError from "../../utils/errors";
-import ApiResponse from "../../utils/response";
+import { authService } from "./auth.service.js";
+import { env } from "../../config/env.js";
+import ApiError from "../../utils/errors.js";
+import ApiResponse from "../../utils/response.js";
 
 type CookieOption = {
   httpOnly: boolean;

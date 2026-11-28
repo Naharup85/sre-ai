@@ -1,12 +1,12 @@
 import type { Request, Response, NextFunction } from "express";
-import ApiResponse from "../../utils/response";
-import ApiError from "../../utils/errors";
-import { projectsService } from "./projects.service";
+import ApiResponse from "../../utils/response.js";
+import ApiError from "../../utils/errors.js";
+import { projectsService } from "./projects.service.js";
 import type {
   CreateProjectInput,
   UpdateProjectInput,
   UpsertEnvVarsInput,
-} from "./projects.validation";
+} from "./projects.validation.js";
 
 export class ProjectsController {
   async detect(req: Request, res: Response, next: NextFunction) {

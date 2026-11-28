@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { projectsController } from "./projects.controller";
-import { requireAuth } from "../../middleware/auth.middleware";
+import { projectsController } from "./projects.controller.js";
+import { requireAuth } from "../../middleware/auth.middleware.js";
 import {
   validateBody,
   validateParams,
   validateQuery,
-} from "../../middleware/validate.middleware";
+} from "../../middleware/validate.middleware.js";
 import {
   createProjectSchema,
   updateProjectSchema,
@@ -13,7 +13,7 @@ import {
   detectParamSchema,
   detectQuerySchema,
   upsertEnvVarsSchema,
-} from "./projects.validation";
+} from "./projects.validation.js";
 
 const router = Router();
 

@@ -8,9 +8,9 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
-import { users } from "./users";
-import { repositories } from "./repositories";
-import { servers } from "./servers";
+import { users } from "./users.js";
+import { repositories } from "./repositories.js";
+import { servers } from "./servers.js";
 
 export const projects = pgTable(
   "projects",

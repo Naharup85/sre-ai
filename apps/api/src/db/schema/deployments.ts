@@ -6,8 +6,8 @@ import {
   jsonb,
   timestamp,
 } from "drizzle-orm/pg-core";
-import { projects } from "./projects";
-import { servers } from "./servers";
+import { projects } from "./projects.js";
+import { servers } from "./servers.js";
 
 export interface DeploymentAiAnalysis {
   summary: string;

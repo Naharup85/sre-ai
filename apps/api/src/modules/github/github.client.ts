@@ -1,9 +1,9 @@
 import { App, Octokit } from "octokit";
 import * as jose from "jose";
 import { createPrivateKey } from "node:crypto";
-import { env } from "../../config/env";
-import { logger } from "../../config/logger";
-import ApiError from "../../utils/errors";
+import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
+import ApiError from "../../utils/errors.js";
 
 let gitHubAppInstance: App | null = null;
 

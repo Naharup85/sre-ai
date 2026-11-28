@@ -1,7 +1,7 @@
-export { users } from "./users";
-export { githubInstallations } from "./github-installations";
-export { repositories } from "./repositories";
-export { projects } from "./projects";
-export { servers } from "./servers";
-export { projectEnvVars } from "./project-env-vars";
-export { deployments } from "./deployments";
+export { users } from "./users.js";
+export { githubInstallations } from "./github-installations.js";
+export { repositories } from "./repositories.js";
+export { projects } from "./projects.js";
+export { servers } from "./servers.js";
+export { projectEnvVars } from "./project-env-vars.js";
+export { deployments } from "./deployments.js";

@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as k8s from "@kubernetes/client-node";
-import { env } from "../../config/env";
-import type { DeployContext, DeployCallbacks } from "./docker-deployer.service";
+import { env } from "../../config/env.js";
+import type { DeployContext, DeployCallbacks } from "./docker-deployer.service.js";
 
 export type K8sDeployExecutor = (
   ctx: DeployContext,

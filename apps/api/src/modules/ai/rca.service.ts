@@ -1,16 +1,16 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { db } from "../../db";
+import { db } from "../../db/index.js";
 import {
   deployments,
   type DeploymentAiAnalysis,
-} from "../../db/schema/deployments";
-import { projects } from "../../db/schema/projects";
-import { projectEnvVars } from "../../db/schema/project-env-vars";
-import { env } from "../../config/env";
-import { logger } from "../../config/logger";
-import ApiError from "../../utils/errors";
-import { sanitizeDeploymentLog } from "../deployments/docker-deployer.service";
+} from "../../db/schema/deployments.js";
+import { projects } from "../../db/schema/projects.js";
+import { projectEnvVars } from "../../db/schema/project-env-vars.js";
+import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
+import ApiError from "../../utils/errors.js";
+import { sanitizeDeploymentLog } from "../deployments/docker-deployer.service.js";
 
 export const aiAnalysisResultSchema = z.object({
   summary: z.string().min(1),

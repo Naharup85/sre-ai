@@ -1,16 +1,16 @@
 import crypto from "node:crypto";
 import type { Request, Response, NextFunction } from "express";
 import { eq, and } from "drizzle-orm";
-import { db } from "../../db";
-import { deployments } from "../../db/schema/deployments";
-import { githubInstallations } from "../../db/schema/github-installations";
-import { repositories } from "../../db/schema/repositories";
-import { projects } from "../../db/schema/projects";
-import { env } from "../../config/env";
-import { logger } from "../../config/logger";
-import ApiError from "../../utils/errors";
-import ApiResponse from "../../utils/response";
-import { deploymentsService } from "../deployments/deployments.service";
+import { db } from "../../db/index.js";
+import { deployments } from "../../db/schema/deployments.js";
+import { githubInstallations } from "../../db/schema/github-installations.js";
+import { repositories } from "../../db/schema/repositories.js";
+import { projects } from "../../db/schema/projects.js";
+import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
+import ApiError from "../../utils/errors.js";
+import ApiResponse from "../../utils/response.js";
+import { deploymentsService } from "../deployments/deployments.service.js";
 
 const WORKSPACE_LOCKFILES = new Set([
   "pnpm-lock.yaml",

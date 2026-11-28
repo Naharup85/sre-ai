@@ -1,28 +1,28 @@
 import { eq, and, desc } from "drizzle-orm";
-import { db } from "../../db";
-import { deployments } from "../../db/schema/deployments";
-import { projects } from "../../db/schema/projects";
-import { repositories } from "../../db/schema/repositories";
-import { githubInstallations } from "../../db/schema/github-installations";
-import { env } from "../../config/env";
-import { logger } from "../../config/logger";
-import ApiError from "../../utils/errors";
+import { db } from "../../db/index.js";
+import { deployments } from "../../db/schema/deployments.js";
+import { projects } from "../../db/schema/projects.js";
+import { repositories } from "../../db/schema/repositories.js";
+import { githubInstallations } from "../../db/schema/github-installations.js";
+import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
+import ApiError from "../../utils/errors.js";
 import {
   getInstallationClient,
   getInstallationToken,
-} from "../github/github.client";
-import { getDecryptedProjectEnv } from "../projects/projects.service";
+} from "../github/github.client.js";
+import { getDecryptedProjectEnv } from "../projects/projects.service.js";
 import {
   getDeployExecutor,
   sanitizeDeploymentLog,
   type DeploymentStatus,
-} from "./docker-deployer.service";
-import { getK8sDeployExecutor } from "./k8s-deployer.service";
+} from "./docker-deployer.service.js";
+import { getK8sDeployExecutor } from "./k8s-deployer.service.js";
 import {
   analyzeDeploymentFailure,
   isAiConfigured,
-} from "../ai/rca.service";
-import type { TriggerDeploymentInput } from "./deployments.validation";
+} from "../ai/rca.service.js";
+import type { TriggerDeploymentInput } from "./deployments.validation.js";
 
 function slugify(name: string): string {
   return (

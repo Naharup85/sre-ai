@@ -1,17 +1,17 @@
 import { eq, and, desc } from "drizzle-orm";
-import { db } from "../../db";
-import { githubInstallations } from "../../db/schema/github-installations";
-import { repositories } from "../../db/schema/repositories";
-import { env } from "../../config/env";
-import { logger } from "../../config/logger";
-import ApiError from "../../utils/errors";
+import { db } from "../../db/index.js";
+import { githubInstallations } from "../../db/schema/github-installations.js";
+import { repositories } from "../../db/schema/repositories.js";
+import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
+import ApiError from "../../utils/errors.js";
 import {
   generateInstallState,
   verifyInstallState,
   getGitHubApp,
   getInstallationClient,
-} from "./github.client";
-import type { CallbackQuery, SelectRepoInput } from "./github.validation";
+} from "./github.client.js";
+import type { CallbackQuery, SelectRepoInput } from "./github.validation.js";
 
 export interface AccessibleRepository {
   id: number;

@@ -1,15 +1,15 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import { env } from "./config/env";
-import { requestLogger } from "./middleware/logger";
-import { errorHandler, notFoundHandler } from "./middleware/error";
-import authRoutes from "./modules/auth/auth.routes";
-import githubRoutes from "./modules/github/github.routes";
-import projectsRoutes from "./modules/projects/projects.routes";
-import serversRoutes from "./modules/servers/servers.routes";
-import deploymentsRoutes from "./modules/deployments/deployments.routes";
-import ApiResponse from "./utils/response";
+import { env } from "./config/env.js";
+import { requestLogger } from "./middleware/logger.js";
+import { errorHandler, notFoundHandler } from "./middleware/error.js";
+import authRoutes from "./modules/auth/auth.routes.js";
+import githubRoutes from "./modules/github/github.routes.js";
+import projectsRoutes from "./modules/projects/projects.routes.js";
+import serversRoutes from "./modules/servers/servers.routes.js";
+import deploymentsRoutes from "./modules/deployments/deployments.routes.js";
+import ApiResponse from "./utils/response.js";
 
 const app = express();
 

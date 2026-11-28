@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeRootDirectory } from "./detector.service";
+import { normalizeRootDirectory } from "./detector.service.js";
 
 export const rootDirectorySchema = z
   .string()

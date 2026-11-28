@@ -1,5 +1,5 @@
-import { getInstallationClient } from "../github/github.client";
-import { logger } from "../../config/logger";
+import { getInstallationClient } from "../github/github.client.js";
+import { logger } from "../../config/logger.js";
 
 export type RuntimeType = "node" | "python" | "java" | "go" | "php" | "custom";
 export type FrameworkType =

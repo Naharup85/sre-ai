@@ -1,6 +1,6 @@
 import winston from "winston";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { env } from "./env";
+import { env } from "./env.js";
 
 export interface RequestContext {
   requestId: string;

@@ -1,19 +1,19 @@
 import { eq, and } from "drizzle-orm";
 import { Client as SshClient } from "ssh2";
 import * as k8s from "@kubernetes/client-node";
-import { db } from "../../db";
-import { servers } from "../../db/schema/servers";
-import { logger } from "../../config/logger";
-import ApiError from "../../utils/errors";
+import { db } from "../../db/index.js";
+import { servers } from "../../db/schema/servers.js";
+import { logger } from "../../config/logger.js";
+import ApiError from "../../utils/errors.js";
 import {
   encryptSecret,
   decryptSecret,
   generateEd25519KeyPair,
-} from "../../utils/crypto";
+} from "../../utils/crypto.js";
 import type {
   CreateDockerServerInput,
   CreateKubernetesServerInput,
-} from "./servers.validation";
+} from "./servers.validation.js";
 
 export interface ServerTestResult {
   connected: boolean;

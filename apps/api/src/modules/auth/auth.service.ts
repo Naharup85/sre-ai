@@ -1,12 +1,12 @@
 import * as jose from "jose";
 import argon2 from "argon2";
 import { eq } from "drizzle-orm";
-import { db } from "../../db";
-import { users } from "../../db/schema/users";
-import { env } from "../../config/env";
-import { logger } from "../../config/logger";
-import ApiError from "../../utils/errors";
-import type { RegisterInput, LoginInput } from "./auth.validation";
+import { db } from "../../db/index.js";
+import { users } from "../../db/schema/users.js";
+import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
+import ApiError from "../../utils/errors.js";
+import type { RegisterInput, LoginInput } from "./auth.validation.js";
 
 export { ApiError };
 

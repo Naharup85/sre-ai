@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { logger } from "../config/logger";
-import { env } from "../config/env";
-import ApiError from "../utils/errors";
+import { logger } from "../config/logger.js";
+import { env } from "../config/env.js";
+import ApiError from "../utils/errors.js";
 
 export function errorHandler(
   err: Error | ApiError,

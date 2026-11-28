@@ -1,12 +1,12 @@
 import { Router } from "express";
-import { serversController } from "./servers.controller";
-import { requireAuth } from "../../middleware/auth.middleware";
-import { validateBody, validateParams } from "../../middleware/validate.middleware";
+import { serversController } from "./servers.controller.js";
+import { requireAuth } from "../../middleware/auth.middleware.js";
+import { validateBody, validateParams } from "../../middleware/validate.middleware.js";
 import {
   createDockerServerSchema,
   createKubernetesServerSchema,
   serverParamSchema,
-} from "./servers.validation";
+} from "./servers.validation.js";
 
 const router = Router();
 

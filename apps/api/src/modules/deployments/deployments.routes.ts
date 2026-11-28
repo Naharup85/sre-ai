@@ -1,12 +1,12 @@
 import { Router } from "express";
-import { deploymentsController } from "./deployments.controller";
-import { requireAuth } from "../../middleware/auth.middleware";
-import { validateBody, validateParams } from "../../middleware/validate.middleware";
+import { deploymentsController } from "./deployments.controller.js";
+import { requireAuth } from "../../middleware/auth.middleware.js";
+import { validateBody, validateParams } from "../../middleware/validate.middleware.js";
 import {
   projectIdParamSchema,
   deploymentIdParamSchema,
   triggerDeploymentSchema,
-} from "./deployments.validation";
+} from "./deployments.validation.js";
 
 const router = Router();
 

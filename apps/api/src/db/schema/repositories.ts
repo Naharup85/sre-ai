@@ -8,8 +8,8 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
-import { users } from "./users";
-import { githubInstallations } from "./github-installations";
+import { users } from "./users.js";
+import { githubInstallations } from "./github-installations.js";
 
 export const repositories = pgTable(
   "repositories",

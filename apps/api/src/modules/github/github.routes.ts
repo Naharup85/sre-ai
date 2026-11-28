@@ -1,18 +1,18 @@
 import { Router } from "express";
-import { gitHubController } from "./github.controller";
-import { handleGitHubWebhook } from "./github.webhook";
-import { requireAuth } from "../../middleware/auth.middleware";
+import { gitHubController } from "./github.controller.js";
+import { handleGitHubWebhook } from "./github.webhook.js";
+import { requireAuth } from "../../middleware/auth.middleware.js";
 import {
   validate,
   validateQuery,
   validateParams,
-} from "../../middleware/validate.middleware";
+} from "../../middleware/validate.middleware.js";
 import {
   callbackQuerySchema,
   searchReposSchema,
   selectRepoSchema,
   repoParamSchema,
-} from "./github.validation";
+} from "./github.validation.js";
 
 const router = Router();
 

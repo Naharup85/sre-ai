@@ -1,5 +1,5 @@
 import { rateLimit } from "express-rate-limit";
-import { env } from "../config/env";
+import { env } from "../config/env.js";
 
 // Rate limiter for authentication endpoints: 30 requests per 15 minutes window
 export const rateLimiter = (windowMs: number, max: number) => rateLimit({

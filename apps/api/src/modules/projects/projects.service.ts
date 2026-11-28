@@ -1,18 +1,18 @@
 import { eq, and } from "drizzle-orm";
-import { db } from "../../db";
-import { projects } from "../../db/schema/projects";
-import { repositories } from "../../db/schema/repositories";
-import { githubInstallations } from "../../db/schema/github-installations";
-import { projectEnvVars } from "../../db/schema/project-env-vars";
-import { logger } from "../../config/logger";
-import ApiError from "../../utils/errors";
-import { encryptSecret, decryptSecret } from "../../utils/crypto";
-import { detectRepository } from "./detector.service";
+import { db } from "../../db/index.js";
+import { projects } from "../../db/schema/projects.js";
+import { repositories } from "../../db/schema/repositories.js";
+import { githubInstallations } from "../../db/schema/github-installations.js";
+import { projectEnvVars } from "../../db/schema/project-env-vars.js";
+import { logger } from "../../config/logger.js";
+import ApiError from "../../utils/errors.js";
+import { encryptSecret, decryptSecret } from "../../utils/crypto.js";
+import { detectRepository } from "./detector.service.js";
 import type {
   CreateProjectInput,
   UpdateProjectInput,
   UpsertEnvVarsInput,
-} from "./projects.validation";
+} from "./projects.validation.js";
 
 const MASKED_VALUE = "••••••••";
 

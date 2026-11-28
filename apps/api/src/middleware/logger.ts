@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import crypto from "node:crypto";
-import { logger, requestStorage } from "../config/logger";
+import { logger, requestStorage } from "../config/logger.js";
 
 declare global {
   namespace Express {

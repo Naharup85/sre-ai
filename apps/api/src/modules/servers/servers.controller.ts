@@ -1,11 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
-import ApiResponse from "../../utils/response";
-import ApiError from "../../utils/errors";
-import { serversService } from "./servers.service";
+import ApiResponse from "../../utils/response.js";
+import ApiError from "../../utils/errors.js";
+import { serversService } from "./servers.service.js";
 import type {
   CreateDockerServerInput,
   CreateKubernetesServerInput,
-} from "./servers.validation";
+} from "./servers.validation.js";
 
 export class ServersController {
   async createDocker(req: Request, res: Response, next: NextFunction) {

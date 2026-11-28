@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { env } from "../config/env";
+import { env } from "../config/env.js";
 
 export interface EncryptedPayload {
   ciphertext: string;

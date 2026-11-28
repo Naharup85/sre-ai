@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
-import ApiResponse from "../../utils/response";
-import ApiError from "../../utils/errors";
-import { deploymentsService } from "./deployments.service";
-import type { TriggerDeploymentInput } from "./deployments.validation";
+import ApiResponse from "../../utils/response.js";
+import ApiError from "../../utils/errors.js";
+import { deploymentsService } from "./deployments.service.js";
+import type { TriggerDeploymentInput } from "./deployments.validation.js";
 
 export class DeploymentsController {
   async trigger(req: Request, res: Response, next: NextFunction) {
