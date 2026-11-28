@@ -32,7 +32,7 @@ app.use(
 app.use(requestLogger);
 app.use(cookieParser());
 // Health check
-app.get(`${baseUrl}/health`, (_req, res) => {
+app.get(`/health`, (_req, res) => {
   ApiResponse.success(res, "SRE AI API is running");
 });
 
