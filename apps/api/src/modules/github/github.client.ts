@@ -1,7 +1,6 @@
 import { App, Octokit } from "octokit";
 import * as jose from "jose";
-import * as fs from "fs";
-import * as path from "path";
+import { createPrivateKey } from "node:crypto";
 import { env } from "../../config/env";
 import { logger } from "../../config/logger";
 import ApiError from "../../utils/errors";
@@ -21,40 +20,17 @@ export function setMockGitHubApp(app: any) {
   mockGitHubApp = app;
 }
 
-function loadPrivateKey(): string {
-  // Priority 1: file path (GITHUB_APP_PRIVATE_KEY_PATH=/path/to/file.pem)
-  if (env.GITHUB_APP_PRIVATE_KEY_PATH) {
-    const filePath = path.resolve(env.GITHUB_APP_PRIVATE_KEY_PATH);
-    if (!fs.existsSync(filePath)) {
-      logger.error("GitHub App private key file not found", { path: filePath });
-      return "";
-    }
-    return fs.readFileSync(filePath, "utf8");
+function parsePrivateKey(raw: string): string {
+  if (!raw) return "";
+  // Replace literal \n escape sequences with real newlines
+  const key = raw.replace(/\\n/g, "\n");
+  // Auto-convert PKCS#1 (BEGIN RSA PRIVATE KEY) → PKCS#8 (BEGIN PRIVATE KEY)
+  // Required for Node.js v18+ / OpenSSL 3
+  if (key.includes("-----BEGIN RSA PRIVATE KEY-----")) {
+    const keyObj = createPrivateKey(key);
+    return keyObj.export({ type: "pkcs8", format: "pem" }) as string;
   }
-
-  // Priority 2: inline value in env var (with \n as escape sequences)
-  if (env.GITHUB_APP_PRIVATE_KEY) {
-    return formatPrivateKey(env.GITHUB_APP_PRIVATE_KEY);
-  }
-
-  return "";
-}
-
-function formatPrivateKey(rawKey: string): string {
-  if (!rawKey) return "";
-  // Check if base64 encoded
-  if (!rawKey.includes("-----BEGIN") && !rawKey.includes("\n")) {
-    try {
-      const decoded = Buffer.from(rawKey, "base64").toString("utf8");
-      if (decoded.includes("-----BEGIN")) {
-        return decoded;
-      }
-    } catch {
-      // not base64, proceed
-    }
-  }
-  // Replace literal '\n' sequences with real newlines
-  return rawKey.replace(/\\n/g, "\n");
+  return key;
 }
 
 export function getGitHubApp(): App | null {
@@ -66,25 +42,13 @@ export function getGitHubApp(): App | null {
     return gitHubAppInstance;
   }
 
-  if (!env.GITHUB_APP_ID || (!env.GITHUB_APP_PRIVATE_KEY && !env.GITHUB_APP_PRIVATE_KEY_PATH)) {
+  if (!env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY) {
     return null;
   }
 
   try {
-    let privateKey = loadPrivateKey();
+    const privateKey = parsePrivateKey(env.GITHUB_APP_PRIVATE_KEY);
     if (!privateKey) return null;
-
-    // Auto-convert PKCS#1 (BEGIN RSA PRIVATE KEY) → PKCS#8 (BEGIN PRIVATE KEY)
-    // Required for Node.js v18+ with OpenSSL 3
-    if (privateKey.includes("-----BEGIN RSA PRIVATE KEY-----")) {
-      const { createPrivateKey } = require("node:crypto");
-      const keyObj = createPrivateKey(privateKey);
-      privateKey = keyObj.export({ type: "pkcs8", format: "pem" }) as string;
-      logger.warn(
-        "GitHub App private key was PKCS#1 — auto-converted to PKCS#8. " +
-        "Consider storing a PKCS#8 key to avoid this every startup."
-      );
-    }
 
     gitHubAppInstance = new App({
       appId: env.GITHUB_APP_ID,
@@ -108,7 +72,7 @@ export async function getInstallationClient(
   const app = getGitHubApp();
   if (!app) {
     throw ApiError.internalServerError(
-      "GitHub App is not configured. Please set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY in .env",
+      "GitHub App is not configured. Set GITHUB_APP_ID and either GITHUB_APP_PRIVATE_KEY_PATH (path to .pem file) or GITHUB_APP_PRIVATE_KEY (inline key content) in .env",
     );
   }
 
