@@ -1,18 +1,30 @@
 # SRE AI
 
-A simple deployment and hosting platform similar to Vercel.
+A Vercel/Render-style deployment and hosting platform powered by GitHub Apps, Paketo Buildpacks (zero-Dockerfile builds), platform-managed Docker & Kubernetes runtimes, and AI-assisted deployment diagnostics.
 
-- **Phase 1**: Project Foundation (Monorepo, Express API, Vite React frontend, PostgreSQL + Drizzle ORM).
-- **Phase 2**: Authentication (Email/Password with Argon2id & JWT) + Structured Winston Logging.
-- **Phase 3**: GitHub App Integration & Repository Selection (Official GitHub App flow, Octokit, Repository Management).
+## Implemented Phases
+
+- **Phase 1**: Project Foundation (pnpm monorepo, Express API, Vite React frontend, PostgreSQL + Drizzle ORM).
+- **Phase 2**: Authentication (Email/Password with Argon2id, `httpOnly` JWT cookies via `jose`) + Structured Winston Logging with sensitive-field redaction.
+- **Phase 3**: GitHub App Integration & Repository Selection (CSRF-protected installation flow, Octokit, repository listing/search/import).
+- **Phase 4**: Automatic Framework & Runtime Detection + Project Creation (Node.js, Python, Java, Go, PHP, Custom + Monorepo `rootDirectory` detection).
+- **Phase 5**: Encrypted Project Environment Variables (`AES-256-GCM` at rest, secret masking in UI/API).
+- **Phase 6**: Platform-Managed Build & Docker Deployment Engine (Git clone + Paketo `pack build` + container orchestration).
+- **Phase 7**: Platform-Managed Kubernetes Deployment Adapter (Namespace, `Secret`, zero-downtime `Deployment` with TCP probes, `ClusterIP` `Service`, and `Ingress`).
+- **Phase 8**: Automatic Deployments on Git Push (HMAC-SHA256 GitHub Webhooks with idempotency & monorepo path filtering) + Redeploy & Instant Image Rollback.
+- **Phase 9**: AI Deployment Diagnostics & Root Cause Analysis (Gemini / OpenAI / Anthropic RCA on failed deployments with one-click config fix & redeploy).
 
 ---
 
 ## Prerequisites
 
-- Node.js >= 20
-- pnpm >= 9
-- Docker & Docker Compose
+- **Node.js** >= 20
+- **pnpm** >= 9
+- **Docker & Docker Compose**
+- **Paketo `pack` CLI** (for building OCI images without a Dockerfile):
+  ```bash
+  brew install buildpacks/tap/pack
+  ```
 
 ---
 
@@ -26,13 +38,12 @@ pnpm install
 docker compose up -d
 
 # 3. Create .env file for the API
-cp .env.example apps/api/.env
-# Configure JWT_SECRET (at least 32 characters)
-# Configure GitHub App variables (see GitHub App Configuration section below)
+cp apps/api/.env.example apps/api/.env
+# Set JWT_SECRET (min 32 chars), ENCRYPTION_KEY (openssl rand -hex 32),
+# GITHUB_WEBHOOK_SECRET, and your GitHub App credentials.
 
 # 4. Run database migrations
-pnpm db:generate
-pnpm db:migrate
+pnpm --filter @sre-ai/api db:migrate
 
 # 5. Start development servers
 pnpm dev
@@ -46,154 +57,129 @@ pnpm dev
 
 ## GitHub App Configuration Guide
 
-To enable real GitHub integration in development or production:
-
-1. Go to your GitHub account settings:
-   - Personal account: **Settings** &rarr; **Developer settings** &rarr; **GitHub Apps** &rarr; **New GitHub App**.
-   - Organization: **Organization Settings** &rarr; **Developer settings** &rarr; **GitHub Apps** &rarr; **New GitHub App**.
-2. Fill in the general settings:
-   - **GitHub App name**: `sre-ai-app` (must be globally unique on GitHub, or choose your own).
+1. Go to GitHub **Settings** &rarr; **Developer settings** &rarr; **GitHub Apps** &rarr; **New GitHub App**.
+2. General settings:
+   - **GitHub App name**: `sre-ai-app` (globally unique)
    - **Homepage URL**: `http://localhost:5173`
    - **Callback URL**: `http://localhost:3000/api/v1/github/callback`
-   - **Webhook**: Uncheck "Active" (webhooks are not needed for Phase 3).
-3. Set **Permissions** (Least Privilege):
-   - **Repository permissions**:
-     - `Metadata`: **Read-only** (automatically selected).
-     - `Contents`: **Read-only** (to list repositories and branches).
-   - No write permissions are requested or required.
-4. Set **Where can this GitHub App be installed?**:
-   - Select **Any account** (to allow both personal and organization installations).
-5. Create the GitHub App.
-6. Once created:
-   - Note the **App ID** &rarr; set as `GITHUB_APP_ID`.
-   - Note the **App Slug** (the last segment of your App URL) &rarr; set as `GITHUB_APP_SLUG`.
-   - Scroll down to **Private keys** and click **Generate a private key**.
-   - A `.pem` file will be downloaded. Copy its entire content into `GITHUB_APP_PRIVATE_KEY` (either with `\n` or as a base64 encoded string).
+   - **Webhook**:
+     - Check **Active** if using auto-deploy on `git push`.
+     - **Webhook URL**: `https://<your-api-domain>/api/v1/github/webhooks`
+     - **Webhook secret**: Must match `GITHUB_WEBHOOK_SECRET`.
+3. **Permissions** (Least Privilege):
+   - **Repository permissions**: `Metadata` (**Read-only**), `Contents` (**Read-only**).
+   - **Subscribe to events** (for Phase 8): `Push`.
+4. **Where can this GitHub App be installed?**: **Any account**.
+5. After creating the app:
+   - Copy **App ID** &rarr; `GITHUB_APP_ID`
+   - Copy **App Slug** &rarr; `GITHUB_APP_SLUG`
+   - Click **Generate a private key** and store the `.pem` contents as a single line with `\n` escapes in `GITHUB_APP_PRIVATE_KEY`.
 
-### Environment Variables
+---
+
+## Environment Variables (`apps/api/.env`)
 
 | Variable | Required | Default / Description |
 |---|---|---|
 | `PORT` | Yes | `3000` |
 | `NODE_ENV` | Yes | `development` / `production` / `test` |
-| `DATABASE_URL` | Yes | `postgresql://sre_ai:sre_ai_password@localhost:5432/sre_ai_db` |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `FRONTEND_URL` | Yes | `http://localhost:5173` |
 | `JWT_SECRET` | Yes | Minimum 32-character HMAC key |
-| `JWT_EXPIRES_IN` | Yes | `15m` |
-| `GITHUB_APP_ID` | Optional in dev/test | Numeric GitHub App ID |
-| `GITHUB_APP_PRIVATE_KEY` | Optional in dev/test | PEM private key or base64 PEM |
+| `JWT_EXPIRES_IN` | No | `15m` |
+| `ENCRYPTION_KEY` | Yes | 32-byte hex (64 chars) or base64 key (`openssl rand -hex 32`) |
+| `GITHUB_APP_ID` | Optional in dev | Numeric GitHub App ID |
+| `GITHUB_APP_PRIVATE_KEY` | Optional in dev | PEM private key (`\n`-escaped) or base64 PEM |
 | `GITHUB_APP_NAME` | No | `sre-ai-app` |
 | `GITHUB_APP_SLUG` | No | `sre-ai-app` |
+| `GITHUB_CLIENT_ID` | Optional | GitHub App OAuth Client ID |
+| `GITHUB_CLIENT_SECRET` | Optional | GitHub App OAuth Client Secret |
 | `GITHUB_CALLBACK_URL` | No | `http://localhost:3000/api/v1/github/callback` |
+| `GITHUB_WEBHOOK_SECRET` | Required in prod | HMAC-SHA256 secret for `POST /api/v1/github/webhooks` |
+| `PLATFORM_BASE_DOMAIN` | No | `localhost` (used for live deployment URLs & K8s Ingress hosts) |
+| `PLATFORM_DOCKER_MODE` | No | `local` or `ssh` |
+| `PLATFORM_DOCKER_HOST` | When `ssh` | Managed Docker host IP/hostname |
+| `PLATFORM_DOCKER_USER` | No | `ubuntu` |
+| `PLATFORM_DOCKER_PRIVATE_KEY` | When `ssh` | SSH private key for managed Docker host |
+| `PLATFORM_K8S_MODE` | No | `kubeconfig` or `in-cluster` |
+| `PLATFORM_KUBECONFIG_PATH` | Optional | Path to managed cluster kubeconfig |
+| `PLATFORM_KUBECONFIG_BASE64` | Optional | Base64-encoded managed cluster kubeconfig |
+| `CONTAINER_REGISTRY_URL` | No | `ghcr.io` |
+| `CONTAINER_REGISTRY_NAMESPACE` | Optional | Registry org/username for Kubernetes image publishing |
+| `CONTAINER_REGISTRY_USERNAME` | Optional | Registry username |
+| `CONTAINER_REGISTRY_TOKEN` | Optional | Registry auth token |
+| `AI_PROVIDER` | No | `gemini` (`gemini` / `openai` / `anthropic`) |
+| `AI_API_KEY` | Optional | Enables automatic & manual AI failure diagnostics (`503` if unset) |
+| `AI_MODEL` | Optional | Defaults: `gemini-2.5-flash`, `gpt-4o-mini`, `claude-3-5-haiku-latest` |
 
 ---
 
-## Authentication Architecture
+## Security & Architecture Highlights
 
-- **Password Security**: Passwords are hashed using **Argon2id** (OWASP recommended parameters: 19 MiB memory, 2 iterations, 1 parallelism). Passwords and password hashes are never logged, never returned in API responses, and never stored in plaintext.
-- **JWT Access Tokens**: Signed using HMAC SHA-256 (`HS256`) via `jose`. Tokens are short-lived (~15 minutes) and include `sub` (user ID), `iat`, and `exp` claims.
-- **In-Memory Token Storage**: Access tokens are held exclusively in memory (React application state). Tokens are **never** stored in `localStorage`, `sessionStorage`, or URL parameters.
-- **Stateless Logout**: Confirms logout on the server while client-side authentication state and tokens are purged from memory.
-
----
-
-## GitHub Integration & Repository Architecture (Phase 3)
-
-- **Official Installation Flow**:
-  1. `GET /api/v1/github/install` generates an installation URL with a signed CSRF state token bound to the authenticated user ID (10-minute expiry).
-  2. The user installs the GitHub App on their GitHub account or organization.
-  3. GitHub redirects to `GET /api/v1/github/callback?installation_id=...&state=...`.
-  4. The server validates the CSRF token signature, verifies installation ownership via Octokit, and upserts the `github_installations` record.
-  5. The browser is redirected back to the SRE AI settings/projects page.
-- **Repository Access & Tokens**:
-  - Short-lived installation access tokens are generated server-side on-demand via Octokit's `app.getInstallationOctokit()`.
-  - Installation tokens and private keys are never exposed to the client or returned in API responses.
-- **Repository Selection & Deduplication**:
-  - Users can list and search accessible repositories (`GET /api/v1/github/repositories`).
-  - Selecting a repository (`POST /api/v1/github/repositories/select`) saves the repository in the SRE AI database.
-  - A unique constraint `(user_id, github_repo_id)` prevents duplicate imports for the same user.
-  - Cross-user data isolation ensures users can only access their own installations and repositories.
+- **Authentication**: Passwords hashed with **Argon2id**; short-lived `HS256` JWTs stored in `httpOnly` cookies (`credentials: "include"`, never `localStorage`).
+- **Encryption at Rest**: Project environment variables are encrypted with **AES-256-GCM** (`src/utils/crypto.ts`). Secret values are masked (`••••••••`) in API responses and UI.
+- **Log & Prompt Sanitization**: GitHub installation tokens, SSH keys, kubeconfigs, registry tokens, and decrypted env values are stripped from `deployments.logs` and Winston logs. AI RCA prompts receive only environment variable **key names**, never values.
+- **Webhook Security**: `POST /api/v1/github/webhooks` verifies `X-Hub-Signature-256` with `crypto.timingSafeEqual` over the raw request body and enforces delivery idempotency via `X-GitHub-Delivery`.
 
 ---
 
 ## API Endpoints
 
-### Authentication
+### Auth & Health
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/health` | None | API health status check |
+| `GET` | `/api/v1/health` | None | API health check |
 | `POST` | `/api/v1/auth/register` | Rate limited | Register new user |
-| `POST` | `/api/v1/auth/login` | Rate limited | Log in with credentials |
-| `GET` | `/api/v1/auth/me` | Bearer Token | Retrieve authenticated user profile |
-| `POST` | `/api/v1/auth/logout` | None | Client-side logout acknowledgment |
+| `POST` | `/api/v1/auth/login` | Rate limited | Log in & set `httpOnly` cookie |
+| `GET` | `/api/v1/auth/me` | `requireAuth` | Current user profile |
+| `POST` | `/api/v1/auth/logout` | None | Clear auth cookie |
 
-### GitHub Integration & Repositories (Phase 3)
+### GitHub App, Repositories & Webhooks
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/github/install` | Bearer Token | Generate GitHub App installation URL with CSRF state |
-| `GET` | `/api/v1/github/callback` | State Validation | Handle installation callback from GitHub |
-| `GET` | `/api/v1/github/installation` | Bearer Token | Retrieve current user's GitHub installation status |
-| `DELETE` | `/api/v1/github/installation` | Bearer Token | Disconnect GitHub installation and remove repositories |
-| `GET` | `/api/v1/github/repositories` | Bearer Token | List accessible repositories (supports `?search=...`) |
-| `POST` | `/api/v1/github/repositories/select` | Bearer Token | Select and save repository to SRE AI database |
-| `GET` | `/api/v1/github/repositories/selected` | Bearer Token | Retrieve all imported repositories for authenticated user |
+| `GET` | `/api/v1/github/install` | `requireAuth` | Generate GitHub App install URL + CSRF state |
+| `GET` | `/api/v1/github/callback` | State Token | Handle GitHub App installation callback |
+| `GET` | `/api/v1/github/installation` | `requireAuth` | Current user's GitHub installation |
+| `DELETE` | `/api/v1/github/installation` | `requireAuth` | Disconnect GitHub installation |
+| `GET` | `/api/v1/github/repositories` | `requireAuth` | List/search accessible repos (`?search=&page=`) |
+| `POST` | `/api/v1/github/repositories/select` | `requireAuth` | Import a repository |
+| `GET` | `/api/v1/github/repositories/selected` | `requireAuth` | List imported repositories |
+| `DELETE` | `/api/v1/github/repositories/:id` | `requireAuth` | Remove imported repository |
+| `POST` | `/api/v1/github/webhooks` | HMAC-SHA256 | Receive GitHub `ping`, `installation`, and `push` events |
+
+### Projects, Detection & Environment Variables
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/projects/detect/:repositoryId` | `requireAuth` | Auto-detect runtime/framework (`?rootDirectory=...`) |
+| `POST` | `/api/v1/projects` | `requireAuth` | Create configured project |
+| `GET` | `/api/v1/projects` | `requireAuth` | List user's projects |
+| `GET` | `/api/v1/projects/:id` | `requireAuth` | Get project details |
+| `PATCH` | `/api/v1/projects/:id` | `requireAuth` | Update config, `rootDirectory`, `deploymentTarget`, `autoDeploy` |
+| `DELETE` | `/api/v1/projects/:id` | `requireAuth` | Delete project |
+| `GET` | `/api/v1/projects/:id/env` | `requireAuth` | List env vars (secrets masked) |
+| `PUT` | `/api/v1/projects/:id/env` | `requireAuth` | Bulk upsert/replace encrypted env vars |
+
+### Deployments & AI Diagnostics
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/deployments` | `requireAuth` | List all deployments across user's projects |
+| `POST` | `/api/v1/deployments/project/:projectId` | `requireAuth` | Trigger Docker or Kubernetes deployment |
+| `GET` | `/api/v1/deployments/project/:projectId` | `requireAuth` | List deployment history for a project |
+| `GET` | `/api/v1/deployments/:id` | `requireAuth` | Get deployment details, live logs & `aiAnalysis` |
+| `POST` | `/api/v1/deployments/:id/redeploy` | `requireAuth` | Full rebuild & redeploy of the same commit |
+| `POST` | `/api/v1/deployments/:id/rollback` | `requireAuth` | Instant rollback to an existing built `imageTag` |
+| `POST` | `/api/v1/deployments/:id/analyze` | `requireAuth` | Run AI Root Cause Analysis on a deployment |
 
 ---
 
-## Database Entities
-
-### `users`
-- `id` (UUID, PK)
-- `name` (VARCHAR)
-- `email` (VARCHAR, Unique)
-- `password_hash` (TEXT)
-- `created_at` (TIMESTAMP WITH TIME ZONE)
-- `updated_at` (TIMESTAMP WITH TIME ZONE)
-
-### `github_installations`
-- `id` (UUID, PK)
-- `user_id` (UUID, FK &rarr; users.id ON DELETE CASCADE)
-- `installation_id` (VARCHAR, Unique)
-- `account_login` (VARCHAR)
-- `account_type` (VARCHAR)
-- `created_at` (TIMESTAMP WITH TIME ZONE)
-- `updated_at` (TIMESTAMP WITH TIME ZONE)
-
-### `repositories`
-- `id` (UUID, PK)
-- `user_id` (UUID, FK &rarr; users.id ON DELETE CASCADE)
-- `installation_id` (UUID, FK &rarr; github_installations.id ON DELETE CASCADE)
-- `github_repo_id` (BIGINT)
-- `name` (VARCHAR)
-- `full_name` (VARCHAR)
-- `owner_login` (VARCHAR)
-- `default_branch` (VARCHAR, default `'main'`)
-- `is_private` (BOOLEAN, default `false`)
-- `html_url` (TEXT)
-- `created_at` (TIMESTAMP WITH TIME ZONE)
-- `updated_at` (TIMESTAMP WITH TIME ZONE)
-- *Constraint*: `UNIQUE(user_id, github_repo_id)`
-
----
-
-## Testing & Quality Assurance
-
-Automated tests cover all Phase 1, 2, and 3 capabilities:
+## Testing & Scripts
 
 ```bash
-pnpm test
+pnpm --filter @sre-ai/api test   # Run all 10 API test suites (73 tests)
+pnpm typecheck                   # TypeScript checks across api, web, shared
+pnpm build                       # Production build for all packages
+pnpm lint                        # Lint frontend
 ```
-
-- **Unit/Integration Test Suites** (`tests/auth.test.ts`, `tests/logging.test.ts`, `tests/github.test.ts`):
-  - Mock external GitHub API calls and token generation using Octokit provider hooks.
-  - Test CSRF state validation, installation callbacks, repository listing, searching, deduplication, cross-user isolation, and rate limit errors.
-- **Database Integration Tests** (`tests/github-db.integration.test.ts`):
-  - Runs directly against the live local PostgreSQL database.
-  - Verifies foreign key constraints, cascading deletes, and unique constraint enforcement.
-
----
-
-## Scripts
 
 | Command | Description |
 |---|---|
@@ -202,5 +188,5 @@ pnpm test
 | `pnpm typecheck` | Run TypeScript type checks across the monorepo |
 | `pnpm lint` | Lint frontend and backend code |
 | `pnpm test` | Run automated test suites |
-| `pnpm db:generate` | Generate Drizzle migrations |
-| `pnpm db:migrate` | Run Drizzle migrations against PostgreSQL |
+| `pnpm --filter @sre-ai/api db:generate` | Generate Drizzle migrations |
+| `pnpm --filter @sre-ai/api db:migrate` | Run Drizzle migrations against PostgreSQL |
